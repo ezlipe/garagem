@@ -1,0 +1,28 @@
+name: Publicar site
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 15 * * 1"   # segundas, depois que o catálogo novo sai
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 build.py
+      - run: mkdir site && cp index.html config.js social.js sw.js manifest.json icon-*.png catalog.json site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v4

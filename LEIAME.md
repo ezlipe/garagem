@@ -1,0 +1,32 @@
+# Garagem 1:64
+
+## 1. Firebase (login e banco de dados)
+1. Em console.firebase.google.com, **Adicionar projeto**. Fique no plano gratuito (Spark).
+2. **Authentication > Método de login > Google > Ativar**. Não ative outros métodos.
+3. **Firestore Database > Criar banco de dados**, em modo de produção, região `southamerica-east1`.
+4. Na aba **Regras** do Firestore, apague tudo, cole o conteúdo de `firestore.rules` e **Publicar**.
+5. **Configurações do projeto > Seus apps > Web (</>)**. Copie os valores para `config.js`.
+6. **Authentication > Configurações > Domínios autorizados**: adicione `SEUUSUARIO.github.io`.
+
+## 2. Publicar (GitHub Pages, grátis)
+1. Crie um repositório **público** no GitHub. Em **Settings > Pages > Source**, escolha **GitHub Actions**.
+2. **Add file > Upload files**: envie todos os arquivos desta pasta, menos a pasta `.github`.
+3. **Add file > Create new file**: no nome, digite `.github/workflows/site.yml` e cole o conteúdo do arquivo de mesmo nome.
+4. Quando a aba **Actions** ficar verde, o endereço aparece em **Settings > Pages**.
+5. Abra no celular e adicione à tela inicial.
+
+## Antes de divulgar para outras pessoas
+- Teste com duas contas Google: uma não pode ver o valor pago da outra nem editar o anúncio dela.
+- Denúncias ficam na coleção `reports` do Firestore; apague o anúncio pelo console.
+- Com usuários reais você guarda dados pessoais (LGPD): publique uma política de privacidade e um contato.
+- O plano gratuito tem limite diário de leituras; acompanhe o uso no console.
+
+## Catálogo
+Atualiza toda segunda-feira. Para forçar: **Actions > Publicar site > Run workflow**.
+O GitHub desliga o agendamento de repositórios parados há 60 dias; reative na aba Actions.
+
+## Seus dados
+Coleção, valores pagos e vendas ficam na sua conta, visíveis só para você. Perfil e anúncios são públicos.
+
+## Créditos
+Dados e imagens: Hot Wheels Wiki (CC BY-SA; imagens dos respectivos autores), via github.com/SuatGulen/hw-catalog.

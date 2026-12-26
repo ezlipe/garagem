@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff6a13"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Garagem 1:64</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;1,800&family=Barlow:wght@400;600&display=swap">
+<style>
+/* layout: cabeçalho em faixa de pista, lista de cartelas, barra de abas embaixo */
+:root{--bg:#eef2f8;--card:#fff;--fg:#0d1b33;--mut:#566580;--line:#cfd8e8;--blue:#0b3fae;--track:#ff6a13;--ok:#0b7a4b;--bad:#c02a1d;--flag:#ffd21f;
+--disp:'Barlow Condensed','Arial Narrow',sans-serif;--body:'Barlow',system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#081022;--card:#111c36;--fg:#eaf0fc;--mut:#9fadc9;--line:#263658;--blue:#7da2ff;--ok:#4fd39a;--bad:#ff7b6e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#081022;--card:#111c36;--fg:#eaf0fc;--mut:#9fadc9;--line:#263658;--blue:#7da2ff;--ok:#4fd39a;--bad:#ff7b6e;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 var(--body);padding:0 max(16px,env(safe-area-inset-right,0px)) 92px max(16px,env(safe-area-inset-left,0px))}
+main{max-width:640px;margin:auto}
+h1,h2{font:italic 800 2rem/1 var(--disp);margin:16px 0 10px}h2{font-size:1.5rem}
+h1{border-bottom:8px solid var(--track);padding-bottom:8px}
+button,input,select,.btn{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 12px;min-height:44px;box-sizing:border-box;max-width:100%}
+button,.btn{font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pri{background:var(--track);border-color:var(--track);color:#180a00}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1;min-width:0}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.filters>*{width:100%;min-width:0}
+[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.item{width:100%;box-sizing:border-box;display:grid;grid-template-columns:14px 1fr auto;gap:10px;text-align:left;font-weight:400;margin-bottom:8px;padding:10px;justify-content:stretch}
+.sw{border-radius:4px;border:1px solid var(--line);align-self:stretch}
+.item b{font:600 1.2rem/1.1 var(--disp);display:block}
+small,.mut{color:var(--mut)}
+.qty{align-self:center;font:italic 800 1.4rem var(--disp);color:var(--ok)}
+.tag{display:inline-block;background:var(--flag);color:#231a00;border-radius:4px;padding:0 6px;font-weight:600;font-size:.8rem}
+.verdict{font:italic 800 2rem/1.1 var(--disp);padding:14px;border-radius:10px;border:3px solid currentColor;margin:10px 0;text-align:center}
+.has{color:var(--ok)}.hasnt{color:var(--bad)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:4px solid var(--track);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;min-height:56px;padding:4px}
+dialog{background:var(--bg);color:var(--fg);border:2px solid var(--blue);border-radius:12px;width:min(560px,94vw);max-height:88vh;padding:14px;box-sizing:border-box}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}dt{color:var(--mut)}dd{margin:0}
+.stats{display:flex;gap:16px;flex-wrap:wrap}.stats b{display:block;font:italic 800 1.6rem var(--disp)}
+svg{width:100%;height:auto;background:var(--card);border-radius:8px}svg text{fill:var(--mut);font-size:11px}
+#msg{position:fixed;left:16px;right:16px;bottom:76px;background:var(--fg);color:var(--bg);padding:10px;border-radius:8px;z-index:20}
+.item{grid-template-columns:72px 1fr auto}.th{width:72px;height:54px;border-radius:6px;background:var(--line);border-bottom:6px solid var(--c,transparent);overflow:hidden;align-self:center}.th img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
+h1{display:flex;justify-content:space-between;align-items:center;gap:8px}#me{font:600 1rem var(--body)}.av{width:32px;height:32px;border-radius:50%}textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}.stack{display:grid;gap:8px}.stack label{display:grid;gap:4px}.price{font:italic 800 1.3rem var(--disp);color:var(--ok);align-self:center;white-space:nowrap}.big{display:block;width:100%;max-height:240px;object-fit:contain;background:#fff;border-radius:8px}
+:root{color-scheme:light}body{margin:0;padding-top:env(safe-area-inset-top,0px)}[hidden]{display:none!important}
+</style></head><body>
+<main><h1>Garagem 1:64<button id="me" data-s="profile" aria-label="Perfil">Entrar</button></h1><div id="view"><p>Carregando o catálogo…</p></div></main>
+<nav aria-label="Seções"><button data-tab="cat">Catálogo</button><button data-tab="gar">Garagem</button><button data-tab="scan" class="pri">Escanear</button><button data-tab="market">Mercado</button><button data-tab="sold">Vendidos</button></nav>
+<dialog id="dlg"></dialog><div id="msg" role="status" hidden></div>
+<script src="https://www.gstatic.com/firebasejs/12.0.0/firebase-app-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/12.0.0/firebase-auth-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore-compat.js" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="social.js"></script>
+<script>
+const F={id:0,name:1,year:2,line:3,type:4,color:5,toy:6,series:7,sno:8,col:9,img:10};
+const LINES={mainline:'Mainline',premium:'Premium',car_culture:'Car Culture',pop_culture:'Pop Culture',character:'Character Cars',brick:'Brick Shop',rlc:'RLC',multipack:'Packs',monster:'Monster Trucks',scale:'Outras escalas',hauler:'Team Transport e caminhões',exclusive:'Exclusivos de loja',convention:'Convenções',color_change:'Color Shifters',mystery:'Mystery Models',promo:'Promocionais',id:'Hot Wheels id',other:'Outros'};
+const COLORS={vermelho:'red',azul:'blue',verde:'green',amarelo:'yellow',laranja:'orange',roxo:'purple',rosa:'pink',preto:'black',branco:'white',cinza:'gray',prata:'silver',dourado:'gold',marrom:'brown'};
+const CSS={red:'#d3261c',blue:'#1c55c9',green:'#1f9150',yellow:'#f5cc12',orange:'#f57412',purple:'#7a3fbf',pink:'#ea5b9d',black:'#15161a',white:'#fff',gray:'#8a909b',grey:'#8a909b',silver:'#c3c8d0',gold:'#c9a227',brown:'#7b4b24'};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'');
+const docId=u=>u.replace(/[^\w.~:@+-]/g,'_');
+const brl=n=>n==null?'—':n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const money=v=>{v=String(v).trim().replace(/[^\d.,]/g,'');if(!v)return null;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');const n=Number(v);return isFinite(n)?n:null};
+const day=d=>new Date(d).toLocaleDateString('pt-BR');
+const base=c=>Object.keys(CSS).filter(k=>norm(c).includes(k));
+let cat=[],byId=new Map(),own=new Map(),sales=[],photos=new Map(),wish=new Set(),lastPhoto=null,version='',tab='cat',limit=60,store=false,found=null;
+const flt={q:'',own:'',line:'',year:'',color:'',series:'',type:''};
+
+function say(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,4500)}
+function setCatalog(rows){for(const r of rows)byId.set(docId(r[0]),r);cat=[...byId.values()].sort((a,b)=>(b[F.year]||0)-(a[F.year]||0)||a[F.name].localeCompare(b[F.name]));
+  for(const r of cat)r.s=norm([r[F.name],r[F.series],r[F.color],r[F.toy],r[F.year]].join(' '))}
+const qty=r=>own.get(docId(r[0]))?.units.length||0;
+const info=r=>[r[F.year],LINES[r[F.line]],r[F.series]&&r[F.series]+(r[F.sno]?' '+r[F.sno]:''),r[F.color],r[F.toy]].filter(Boolean).join(', ');
+const badge=r=>({th:'Treasure Hunt',sth:'Super Treasure Hunt',chase:'Chase'})[r[F.type]];
+const wiki=(p,w)=>'https://static.wikia.nocookie.net/hotwheels/images/'+encodeURI(p)+'/revision/latest/scale-to-width-down/'+w;
+const pic=(r,w,cls)=>{const u=photos.get(docId(r[0]))||(r[F.img]&&wiki(r[F.img],w));return u?`<img ${cls?`class="${cls}"`:''} src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''};
+const item=r=>{const n=qty(r),c=base(r[F.color])[0],k=docId(r[0]);return `<button class="item" data-open="${esc(k)}"><span class="th" style="--c:${c?CSS[c]:'transparent'}">${pic(r,160)}</span><span><b>${esc(r[F.name])}</b><small>${esc(info(r))}</small> ${badge(r)?`<span class="tag">${badge(r)}</span>`:''}${wish.has(k)?' <span class="tag">Quero</span>':''}</span><span class="qty">${n?n+'×':''}</span></button>`};
+
+function match(){const words=norm(flt.q).split(/\s+/).filter(Boolean).map(w=>COLORS[w]||w);
+  return cat.filter(r=>{const n=qty(r);
+    if((tab==='gar'||flt.own==='y')&&!n)return false;if(tab==='cat'&&flt.own==='n'&&n)return false;if(flt.own==='d'&&n<2)return false;if(flt.own==='w'&&!wish.has(docId(r[0])))return false;
+    return (!flt.line||r[F.line]===flt.line)&&(!flt.year||r[F.year]==flt.year)&&(!flt.color||base(r[F.color]).includes(flt.color))&&(!flt.series||r[F.series]===flt.series)&&(!flt.type||r[F.type]===flt.type)&&words.every(w=>r.s.includes(w))})}
+const opts=(list,sel,all)=>`<option value="">${all}</option>`+list.map(([v,t])=>`<option value="${esc(v)}" ${v==sel?'selected':''}>${esc(t)}</option>`).join('');
+const uniq=i=>[...new Set(cat.filter(r=>(!flt.line||r[F.line]===flt.line)&&(!flt.year||r[F.year]==flt.year)).map(r=>r[i]).filter(Boolean))];
+function results(){const l=match();const units=l.reduce((a,r)=>a+qty(r),0);
+  $('#count').textContent=tab==='gar'?`${l.length} modelos, ${units} carrinhos`:`${l.length.toLocaleString('pt-BR')} lançamentos, você tem ${l.filter(qty).length}`;
+  $('#list').innerHTML=l.slice(0,limit).map(item).join('')+(l.length>limit?'<button data-act="more">Mostrar mais</button>':'')+(l.length?'':`<p>${tab==='gar'&&!own.size?'Sua garagem está vazia. Toque em Escanear ou abra um carrinho no Catálogo para adicionar.':'Nada encontrado com esses filtros.'}</p>`)}
+function listView(){
+  const own_=tab==='gar'?[['d','Só repetidos']]:[['y','Que tenho'],['n','Que não tenho'],['d','Repetidos'],['w','Lista de desejos']];
+  let paid=0;for(const o of own.values())for(const u of o.units)paid+=u.p||0;
+  $('#view').innerHTML=(tab==='gar'?`<p class="mut">Total pago (onde informado): ${brl(paid)}</p>`:'')+
+  `<input id="q" type="search" placeholder="Nome, código, cor, série" aria-label="Pesquisar" value="${esc(flt.q)}" style="width:100%">
+  <div class="filters">
+  <select data-f="line" aria-label="Categoria">${opts(Object.entries(LINES),flt.line,'Todas as categorias')}</select>
+  <select data-f="year" aria-label="Ano">${opts([...new Set(cat.map(r=>r[F.year]).filter(Boolean))].map(y=>[y,y]),flt.year,'Todos os anos')}</select>
+  <select data-f="color" aria-label="Cor">${opts(Object.entries(COLORS).map(([p,e])=>[e,p]),flt.color,'Todas as cores')}</select>
+  <select data-f="series" aria-label="Série">${opts(uniq(F.series).sort().map(s=>[s,s]),flt.series,'Todas as séries')}</select>
+  <select data-f="type" aria-label="Raridade">${opts([['th','Treasure Hunt'],['sth','Super Treasure Hunt'],['chase','Chase']],flt.type,'Qualquer raridade')}</select>
+  <select data-f="own" aria-label="Coleção">${opts(own_,flt.own,tab==='gar'?'Toda a garagem':'Tenho e não tenho')}</select></div>
+  <p class="mut" id="count"></p><div id="list"></div>`+
+  (tab==='cat'?`<h2>Catálogo</h2><p class="mut">Versão ${esc(version)}. Atualiza sozinho toda semana.</p><div class="row"><button class="pri" data-act="update">Atualizar catálogo</button></div>
+  <p class="mut">Dados e imagens: <a href="https://hotwheels.fandom.com" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA; imagens dos respectivos autores), via SuatGulen/hw-catalog. Sem vínculo com a Mattel.</p>`:
+  `<h2>Seus dados</h2><p class="mut">Ficam na sua conta e funcionam em qualquer aparelho.</p><div class="row"><button data-act="backup">Salvar cópia</button><label class="btn">Restaurar<input type="file" id="restore" accept=".json" hidden></label><button data-act="csv">Exportar planilha</button></div>`);
+  results()}
+
+function scanView(){$('#view').innerHTML=`<div class="row"><button data-mode="0" aria-pressed="${!store}">Adicionar</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button></div>
+  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo. Carrinho solto é reconhecido melhor com a leitura por IA.</p>
+  <div class="row"><label class="btn pri">Tirar foto<input type="file" accept="image/*" capture="environment" id="cam" hidden></label><label class="btn">Da galeria<input type="file" accept="image/*" id="gal" hidden></label></div>
+  <form id="code" class="row"><input id="codein" placeholder="Número da cartela ou nome" aria-label="Número ou nome"><button style="flex:0">Buscar</button></form><div id="res"></div>
+  <details><summary>Leitura por IA (opcional)</summary><p class="mut">Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa o carrinho solto. A chave fica só neste aparelho e a foto é enviada ao Google.</p>
+  <form id="ai" class="row"><input id="key" type="password" placeholder="Chave da API" aria-label="Chave da API" value="${esc(pref('key'))}"><input id="model" aria-label="Modelo" value="${esc(pref('model')||'gemini-flash-latest')}"><button>Salvar chave</button></form></details>`;
+  if(found)showFound()}
+function showFound(){const el=$('#res');if(!el)return;if(!found.length){el.innerHTML='<p>Não encontrei no catálogo. Tente outra foto mais de perto, digite o código, ou atualize o catálogo na aba Catálogo.</p>';return}
+  const mine=found.filter(qty);
+  el.innerHTML=(store?`<div class="verdict ${mine.length?'has':'hasnt'}">${found.length===1?(mine.length?`Você já tem (${qty(found[0])})`:'Você não tem'):(mine.length?`Você tem ${mine.length} destas versões`:'Você não tem nenhuma destas')}</div>`:'')+
+  `<p>${found.length>1?'Qual destes é o seu? Toque para confirmar.':'Toque para ver e adicionar.'}</p>`+found.map(item).join('')+'<button data-act="clear">Cancelar</button>';}
+function openSingle(){if(found.length===1&&!store)detail(docId(found[0][0]))}
+
+function find(g){const code=norm(g.toy_no).split('-')[0].replace(/\W/g,'');
+  const words=norm(g.name).split(/[^a-z0-9]+/).filter(w=>w.length>1);
+  const colors=base(g.color);
+  const scored=[];for(const r of cat){let s=0;const t=norm(r[F.toy]).replace(/\W/g,'');
+    if(code.length>=4&&t===code)s+=100;
+    if(words.length){const n=norm(r[F.name]).split(/[^a-z0-9]+/);const hit=words.filter(w=>n.includes(w)).length;if(hit/words.length>=.5)s+=20*hit/words.length+10*hit/n.length;else if(s<100)continue}else if(s<100)continue;
+    if(colors.some(c=>base(r[F.color]).includes(c)))s+=6;
+    if(g.year&&r[F.year]==g.year)s+=5;if(g.col_no&&r[F.col]==g.col_no)s+=5;if(g.series&&norm(r[F.series])===norm(g.series))s+=8;
+    scored.push([s,r])}
+  scored.sort((a,b)=>b[0]-a[0]);
+  const exact=scored.filter(x=>x[0]>=100);return (exact.length?exact:scored).slice(0,8).map(x=>x[1])}
+
+const pref=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
+const lib=(src,g)=>window[g]?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=()=>{x.remove();no(new Error('lib'))};document.head.append(x)});
+async function shrink(file,max){const b=await createImageBitmap(file),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}
+async function askAI(file){const data=(await shrink(file,1400)).split(',')[1];
+  const prompt='A foto mostra uma miniatura Hot Wheels, na cartela ou solta. Responda só com JSON: {"toy_no":"código de 5 caracteres da cartela ou null","name":"nome do modelo em inglês como a Mattel usa","series":"série impressa ou null","col_no":número X de X/250 ou null,"year":ano de lançamento só se certo, senão null,"color":"cor principal em inglês"}. Não invente código.';
+  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(pref('model')||'gemini-flash-latest')}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':pref('key')},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:{responseMimeType:'application/json'}})});
+  if(!res.ok)throw new Error('IA '+res.status);
+  return JSON.parse((await res.json()).candidates[0].content.parts.map(p=>p.text||'').join(''))}
+// o número impresso vale mais que o nome; OCR costuma trocar O/0, I/1, S/5, B/8, Z/2
+const fold=t=>String(t).toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2');
+function findText(text){const toks=(text.toUpperCase().match(/\b[A-Z0-9]{5}\b/g)||[]).filter(t=>/\d|O|I|S|B|Z/.test(t));
+  for(const f of [t=>String(t).toUpperCase(),fold]){const set=new Set(toks.map(f));const hit=cat.filter(r=>r[F.toy]&&/\d/.test(r[F.toy])&&set.has(f(r[F.toy])));if(hit.length)return hit.slice(0,12)}
+  const seen=new Set(norm(text).split(/[^a-z0-9]+/).filter(w=>w.length>1));
+  return cat.map(r=>{const w=norm(r[F.name]).split(/[^a-z0-9]+/).filter(x=>x.length>1),n=w.filter(x=>seen.has(x)).length;return[n>=2&&n/w.length>=.6?n+n/w.length:0,r]}).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,8).map(x=>x[1])}
+async function readPhoto(file){const el=$('#res');el.innerHTML='<p>Lendo a foto…</p>';
+  try{lastPhoto=await shrink(file,480);
+    if(pref('key'))found=find(await askAI(file));
+    else{await lib('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','Tesseract');const w=await Tesseract.createWorker('eng');
+      try{found=findText((await w.recognize(await shrink(file,2000),{rotateAuto:true})).data.text)}finally{await w.terminate()}}
+    showFound();openSingle()}
+  catch(e){console.error(e);el.innerHTML=`<p>${/IA 4(00|01|03)/.test(e.message)?'A chave da IA foi recusada. Confira a chave e o modelo.':/IA 429/.test(e.message)?'Limite da IA atingido. Tente mais tarde ou digite o código.':'Não consegui ler a foto. Confira a internet ou digite o código da cartela.'}</p>`}}
+
+const units=k=>own.get(k)?.units||[];
+function setUnits(k,u){if(u.length)own.set(k,{units:u,row:byId.get(k)?.slice(0,11)||own.get(k)?.row||null});else own.delete(k)}
+function add(k){return change(k,()=>{setUnits(k,[...units(k),{p:null,d:Date.now()}]);wish.delete(k);if(lastPhoto&&found?.some(r=>docId(r[0])===k))photos.set(k,lastPhoto)})}
+const snapshot=()=>({own:[...own],sales,photos:[...photos],wish:[...wish]});
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function csv(){const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'},num=n=>n==null?'':String(n).replace('.',',');
+  const rows=[['Situação','Modelo','Ano','Série','Cor','Código','Pago','Vendido por','Data']];
+  for(const [k,o] of own){const r=byId.get(k)||[];for(const u of o.units)rows.push(['Na coleção',r[F.name],r[F.year],r[F.series],r[F.color],r[F.toy],num(u.p),'',day(u.d)])}
+  for(const v of sales){const r=byId.get(v.key)||[];rows.push(['Vendido',v.name,r[F.year],r[F.series],r[F.color],r[F.toy],num(v.paid),num(v.price),day(v.date)])}
+  download('hotwheels.csv','\ufeff'+rows.map(l=>l.map(cell).join(';')).join('\n'),'text/csv')}
+function detail(key){const r=byId.get(key),u_=units(key),d=$('#dlg');d.dataset.key=key;
+  d.innerHTML=`<h2>${esc(r[F.name])}</h2>${pic(r,600,'big')}<dl>${[['Ano',r[F.year]],['Categoria',LINES[r[F.line]]],['Série',r[F.series]],['Nº na série',r[F.sno]],['Nº no ano',r[F.col]],['Cor',r[F.color]],['Código',r[F.toy]],['Raridade',badge(r)]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>
+  ${u_.length?`<div class="verdict has">Você já tem este (${u_.length})</div>`+u_.map((u,i)=>`<div class="row"><input inputmode="decimal" data-paid="${i}" aria-label="Valor pago na unidade ${i+1}" placeholder="Pago R$ (opcional)" value="${u.p==null?'':String(u.p).replace('.',',')}"><button data-sell="${i}" style="flex:0 0 auto">Vendido</button><button data-del="${i}" style="flex:0 0 auto">Remover</button><button data-s="sell" data-i="${i}" style="flex:0 0 auto">${u.l?'Ver anúncio':'Anunciar'}</button></div>`).join(''):''}
+  <div id="sell"></div><div id="offers"></div><div class="row"><button class="pri" data-act="add">${u_.length?'Adicionar repetido':'Adicionar à coleção'}</button><button data-act="close">Cancelar</button></div>
+  <div class="row"><label class="btn">${photos.has(key)?'Trocar foto':'Usar minha foto'}<input type="file" accept="image/*" id="own" hidden></label>${u_.length?'':`<button data-act="wish" aria-pressed="${wish.has(key)}">Lista de desejos</button>`}</div>`;
+  if(!d.open)d.showModal();offers(key)}
+
+function soldView(){const l=[...sales].sort((a,b)=>a.date-b.date);const sum=f=>l.reduce((a,s)=>a+f(s),0);const k=l.filter(s=>s.paid!=null);
+  const gain=k.reduce((a,s)=>a+s.price-s.paid,0),cost=k.reduce((a,s)=>a+s.paid,0);
+  let chart='';if(l.length){const max=Math.max(1,...l.flatMap(s=>[s.price,s.paid||0]));const x=i=>l.length<2?180:48+i*294/(l.length-1),y=v=>160-v/max*140;
+    const line=(f,c,dash)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" ${dash} points="${l.map((s,i)=>f(s)==null?'':x(i)+','+y(f(s))).join(' ')}"/>`+l.map((s,i)=>f(s)==null?'':`<circle cx="${x(i)}" cy="${y(f(s))}" r="4" fill="${c}"><title>${esc(s.name)} ${brl(f(s))} ${day(s.date)}</title></circle>`).join('');
+    chart=`<svg viewBox="0 0 360 190" role="img" aria-label="Preço pago e preço de venda ao longo do tempo"><text x="4" y="24">${brl(max)}</text><text x="4" y="163">0</text>${line(s=>s.paid,'var(--mut)','stroke-dasharray="5 4"')}${line(s=>s.price,'var(--track)','')}<text x="48" y="182">${day(l[0].date)}</text><text x="342" y="182" text-anchor="end">${day(l.at(-1).date)}</text></svg><p class="mut">Linha laranja: venda. Linha tracejada: pago.</p>`}
+  $('#view').innerHTML=l.length?`<div class="stats"><p>Vendido<b>${brl(sum(s=>s.price))}</b></p><p>Lucro onde há valor pago<b class="${gain<0?'hasnt':'has'}">${brl(gain)}${cost?` (${Math.round(gain/cost*100)}%)`:''}</b></p></div>${chart}`+
+    l.reverse().map(s=>`<div class="item" style="display:block;border:1px solid var(--line);border-radius:8px;background:var(--card)"><b>${esc(s.name)}</b><small>${day(s.date)}. Pago ${brl(s.paid)}, vendido ${brl(s.price)}</small> ${s.paid!=null?`<span class="${s.price<s.paid?'hasnt':'has'}">${s.price<s.paid?'Desvalorizou':s.price>s.paid?'Valorizou':'Mesmo valor'} ${s.paid?Math.round((s.price-s.paid)/s.paid*100)+'%':''}</span>`:''}<br><button data-undo="${esc(s.id)}">Desfazer venda</button></div>`).join('')
+    :'<p>Nenhuma venda ainda. Abra um carrinho da sua garagem e toque em Vendido.</p>'}
+
+function render(){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
+  document.querySelectorAll('nav button').forEach(b=>b.style.textDecoration=b.dataset.tab===tab?'underline 3px':'none');
+  tab==='scan'?scanView():tab==='sold'?soldView():tab==='market'?marketView():tab==='profile'?profileView():listView()}
+
+async function loadCatalog(fresh){const res=await fetch('catalog.json',fresh?{cache:'reload'}:{});if(!res.ok)throw new Error(res.status);const j=await res.json();
+  byId=new Map();setCatalog(j.r);version=j.v;
+  // carrinhos seus: segue ids renomeados e mantém os que saíram do catálogo
+  let moved=false;for(const [o,n] of Object.entries(j.alias||{})){const a=docId(o),b=docId(n);if(own.has(a)&&byId.has(b)){setUnits(b,[...units(b),...units(a)]);own.delete(a);if(photos.has(a)){photos.set(b,photos.get(a));photos.delete(a)}for(const s of sales)if(s.key===a)s.key=b;moved=true}}
+  if(moved&&user)saveAll();
+  setCatalog([...own].filter(([k,o])=>!byId.has(k)&&o.row).map(([,o])=>[...o.row]))}
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=$('#dlg'),k=d.dataset.key,a=t.dataset.act;
+  if(t.dataset.tab){tab=t.dataset.tab;limit=60;flt.own='';render();scrollTo(0,0)}
+  else if(t.dataset.open)detail(t.dataset.open);
+  else if(t.dataset.mode){store=t.dataset.mode==='1';scanView()}
+  else if(a==='more'){limit+=60;results()}
+  else if(a==='clear'){found=lastPhoto=null;scanView()}
+  else if(a==='close')d.close();
+  else if(a==='add'){t.disabled=true;if(add(k)){say('Adicionado à coleção.');render();detail(k)}}
+  else if(a==='wish'){if(change(k,()=>wish.has(k)?wish.delete(k):wish.add(k))){render();detail(k)}}
+  else if(a==='backup')download(`garagem-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(snapshot()),'application/json');
+  else if(a==='csv')csv();
+  else if(a==='update'){t.disabled=true;say('Procurando novidades…');try{const before=new Set(byId.keys());await loadCatalog(true);render();say(`Catálogo ${version}: ${[...byId.keys()].filter(x=>!before.has(x)).length} lançamentos novos.`)}catch{say('Não consegui atualizar. Confira a internet.');t.disabled=false}}
+  else if(t.dataset.del){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Confirmar?';return}const u=[...units(k)],[gone]=u.splice(+t.dataset.del,1);if(change(k,()=>setUnits(k,u),b=>gone.l&&b.delete(fs.collection('listings').doc(gone.l)))){render();detail(k)}}
+  else if(t.dataset.sell){$('#sell').innerHTML=`<form class="row" data-unit="${+t.dataset.sell}" id="sf"><input id="price" inputmode="decimal" required placeholder="Vendido por R$" aria-label="Preço de venda"><button class="pri">Confirmar venda</button></form>`;$('#price').focus()}
+  else if(t.dataset.undo){const sl=sales.find(x=>x.id===t.dataset.undo);t.disabled=true;
+    if(change(sl.key,()=>{setUnits(sl.key,[...units(sl.key),{p:sl.paid,d:Date.now()}]);sales=sales.filter(x=>x!==sl)},b=>b.delete(mine().collection('sales').doc(sl.id))))soldView()}
+});
+document.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.id;
+  if(id==='code'){const v=$('#codein').value.trim();if(!v)return;lastPhoto=null;found=find(/^(?=.*\d)[a-z0-9-]{4,}$/i.test(v)?{toy_no:v}:{name:v});showFound();openSingle()}
+  if(id==='ai'){try{localStorage.setItem('key',$('#key').value.trim());localStorage.setItem('model',$('#model').value.trim());say('Chave salva neste aparelho.')}catch{say('O navegador não deixou salvar a chave.')}}
+  if(id==='sf'){const k=$('#dlg').dataset.key,i=+e.target.dataset.unit,price=money($('#price').value);if(price==null){say('Digite o preço, por exemplo 25,00.');return}
+    const u=[...units(k)],s={id:'v'+Date.now(),key:k,name:byId.get(k)?.[F.name]||k,paid:u[i].p,price,date:Date.now()};const [gone]=u.splice(i,1);
+    if(change(k,()=>{setUnits(k,u);sales=[...sales,s]},b=>{b.set(mine().collection('sales').doc(s.id),s);if(gone.l)b.delete(fs.collection('listings').doc(gone.l))})){$('#dlg').close();render();say('Venda registrada na aba Vendidos.')}}});
+document.addEventListener('change',async e=>{const t=e.target,file=t.files?.[0],k=$('#dlg').dataset.key;
+  if(t.dataset.f){flt[t.dataset.f]=t.value;if(t.dataset.f==='line'||t.dataset.f==='year')flt.series='';limit=60;listView()}
+  else if(t.dataset.paid){const u=units(k).map(x=>({...x}));u[+t.dataset.paid].p=money(t.value);if(change(k,()=>setUnits(k,u)))say('Valor salvo.')}
+  else if((t.id==='cam'||t.id==='gal')&&file){t.value='';found=null;readPhoto(file)}
+  else if(t.id==='own'&&file){try{const url=await shrink(file,480);if(change(k,()=>{if(!units(k).length)wish.add(k);photos.set(k,url)})){render();detail(k)}}catch{say('Não consegui abrir essa imagem.')}}
+  else if(t.id==='restore'&&file){t.value='';try{const d=JSON.parse(await file.text());
+      if(![d.own,d.sales,d.photos,d.wish].every(Array.isArray))throw 0;
+      if(!need()||!confirm('Juntar a cópia com os dados da sua conta?'))return;
+      restore(d);render();say('Cópia restaurada.')}catch{say('Esse arquivo não é uma cópia válida do app.')}}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){flt.q=e.target.value;limit=60;clearTimeout(results.t);results.t=setTimeout(()=>$('#list')&&results(),200)}});
+
+(async()=>{
+  try{await loadCatalog()}catch{$('#view').innerHTML='<p>Não foi possível carregar o catálogo. Confira a internet e abra de novo.</p>';return}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+  render();startCloud()})();
+</script></body></html>
