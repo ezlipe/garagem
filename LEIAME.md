@@ -50,3 +50,8 @@ As bandeiras dos estados vêm do pacote [flags-brasil](https://github.com/Strate
 
 - Cada carrinho abre em `/garagem/CÓDIGO-DO-CATÁLOGO`.
 - O histórico de preços é formado pelas vendas que os usuários marcam, sem identificação (coleção `history`). Os valores não são conferidos.
+
+## Fotos do vendedor e carrinho
+
+- Até 6 fotos por anúncio, guardadas em `listings/{id}/photos`.
+- O carrinho fica no aparelho. O frete é simulado e o pedido segue pelo WhatsApp de cada vendedor.

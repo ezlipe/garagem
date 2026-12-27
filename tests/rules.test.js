@@ -91,12 +91,17 @@ test('só o administrador concede funções', async () => {
   await no(setDoc(doc(chefe, 'roles/bia@exemplo.com'), { role: 'admin' }));
 });
 
-test('foto no anúncio só para quem tem função', async () => {
-  await no(setDoc(doc(mail('bia', 'bia@exemplo.com'), 'listings/f1'), ad({ seller: 'bia', img: photo })));
-  await ok(setDoc(doc(mail('col', 'col@exemplo.com'), 'listings/f2'), ad({ seller: 'col', img: photo })));
-  await ok(setDoc(doc(mail('c', 'chefe@exemplo.com'), 'listings/f3'), ad({ seller: 'c', img: photo })));
-  await ok(updateDoc(doc(mail('ana', 'ana@exemplo.com'), 'listings/a2'), { price: 50 }));
-  await no(updateDoc(doc(mail('ana', 'ana@exemplo.com'), 'listings/a1'), { img: photo }));
+test('fotos do anúncio: qualquer vendedor, só nas próprias vendas', async () => {
+  const put = (uid, listing, n = '0', img = photo, extra = {}) => { const db = as(uid), b = writeBatch(db); b.set(doc(db, 'listings/' + listing), ad({ seller: uid, img, pics: 1, ...extra })); b.set(doc(db, `listings/${listing}/photos/${n}`), { img }); return b.commit(); };
+  await ok(put('bia', 'f1'));
+  await ok(getDoc(doc(anon(), 'listings/f1/photos/0')));
+  await no(put('bia', 'f2', '9'));
+  await no(put('bia', 'f3', '0', photo, { pics: 7 }));
+  await no(setDoc(doc(as('ana'), 'listings/f1/photos/1'), { img: photo }));
+  await no(setDoc(doc(as('bia'), 'listings/f1/photos/1'), { img: 'https://exemplo.com/x.jpg' }));
+  await no(deleteDoc(doc(as('ana'), 'listings/f1/photos/0')));
+  const db = as('bia'), b = writeBatch(db); b.delete(doc(db, 'listings/f1')); for (let i = 0; i < 6; i++) b.delete(doc(db, 'listings/f1/photos/' + i));
+  await ok(b.commit());
 });
 
 test('moderador remove anúncio e lê denúncias', async () => {

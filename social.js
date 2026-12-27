@@ -18,7 +18,7 @@ async function myRole(u) {
 
 // o nome de usuário vira o endereço do perfil (as regras do Firestore repetem estas duas checagens)
 const NAME = /^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/;
-const RESERVED = ['garagem', 'escanear', 'mercado', 'vendidos', 'editar-perfil', 'catalogo', 'cadastro', 'admin', 'perfil', 'login', 'sair', 'index', 'config', 'social', 'manifest', 'ajuda'];
+const RESERVED = ['carrinho', 'garagem', 'escanear', 'mercado', 'vendidos', 'editar-perfil', 'catalogo', 'cadastro', 'admin', 'perfil', 'login', 'sair', 'index', 'config', 'social', 'manifest', 'ajuda'];
 const needsName = () => !!user && loaded && !profile?.username;
 // bandeiras dos estados (domínio público), do pacote flags-brasil
 const flag = city => { const uf = / - ([A-Z]{2})$/.exec(city || '')?.[1]; return uf ? `<img class="flag" src="https://cdn.jsdelivr.net/npm/flags-brasil@0.3.0/flags/uf/${uf.toLowerCase()}.svg" alt="" onerror="this.remove()">` : ''; };
@@ -32,6 +32,133 @@ const publish = (b, v) => b.set(fs.collection('history').doc(v.id), { key: v.key
 
 const mine = () => fs.collection('users').doc(user.uid);
 const listings = () => fs.collection('listings');
+// cada foto fica num documento à parte, porque o Firestore limita o tamanho de cada um
+const MAXPICS = 6;
+const photosOf = id => listings().doc(id).collection('photos');
+function dropListing(b, id) { b.delete(listings().doc(id)); for (let i = 0; i < MAXPICS; i++) b.delete(photosOf(id).doc(String(i))); }
+let picks = []; // fotos escolhidas para o anúncio: { full, thumb }
+async function readPics(files) {
+  const out = [];
+  for (const file of [...files].slice(0, MAXPICS)) {
+    let full = await shrink(file, 1100);
+    if (full.length > 290000) full = await shrink(file, 700);
+    if (full.length <= 290000) out.push({ full, thumb: await shrink(file, 360) });
+  }
+  return out;
+}
+const drawPicks = () => { if ($('#picks')) $('#picks').innerHTML = picks.map((x, i) => `<span><img src="${esc(x.thumb)}" alt="Foto ${i + 1}"><button type="button" data-s="unpick" data-i="${i}" aria-label="Tirar foto ${i + 1}">×</button></span>`).join(''); };
+const picCount = l => l.pics || (l.img ? 1 : 0);
+async function openPhotos(id) {
+  try {
+    const d = await listings().doc(id).get();
+    if (!d.exists) return say('Este anúncio não existe mais.');
+    const l = d.data();
+    let list = (await photosOf(id).get()).docs.sort((a, b) => a.id.localeCompare(b.id)).map(x => x.data().img).slice(0, l.pics || 0);
+    if (!list.length && l.img) list = [l.img];
+    list = list.filter(x => String(x).startsWith('data:image/'));
+    if (!list.length) return say('Este anúncio não tem fotos do vendedor.');
+    dialog(`<h2>${esc(l.name)}</h2><img class="gallery" id="shown" src="${esc(list[0])}" alt="Foto 1 de ${list.length}">
+      ${list.length > 1 ? `<div class="thumbs">${list.map((x, i) => `<button data-s="shot" data-i="${i}" aria-label="Ver foto ${i + 1}" aria-pressed="${!i}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>` : ''}`);
+  } catch (e) { console.error(e); say('Não consegui carregar as fotos.'); }
+}
+document.addEventListener('keydown', e => { // setas trocam a foto na galeria
+  const all = [...document.querySelectorAll('#dlg[open] [data-s=shot]')], step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (all.length && step) all[(all.findIndex(x => x.getAttribute('aria-pressed') === 'true') + step + all.length) % all.length].click();
+});
+document.addEventListener('change', async e => {
+  const t = e.target; if (t.id !== 'adpics' && t.id !== 'repics') return;
+  if (!t.files.length) return;
+  const button = t.closest('form')?.querySelector('button.pri'); if (button) button.disabled = true;
+  try {
+    if (t.files.length > MAXPICS) say(`Entraram só as ${MAXPICS} primeiras fotos.`);
+    const list = await readPics(t.files);
+    if (t.id === 'adpics') { picks = list; drawPicks(); }
+    else if (list.length) { // troca as fotos de um anúncio já publicado
+      const id = t.dataset.id, b = fs.batch();
+      for (let i = 0; i < MAXPICS; i++) list[i] ? b.set(photosOf(id).doc(String(i)), { img: list[i].full }) : b.delete(photosOf(id).doc(String(i)));
+      b.update(listings().doc(id), { img: list[0].thumb, pics: list.length });
+      await b.commit(); $('#dlg').close(); render(); say('Fotos atualizadas.');
+    }
+  } catch (err) { console.error(err); say('Não consegui usar essas imagens.'); }
+  if (button) button.disabled = false;
+});
+
+/* ---- carrinho de compras (fica neste aparelho) ---- */
+let cartIds = [], cep = '', cartData = []; const shipping = new Map();
+try { const v = JSON.parse(localStorage.getItem('cart')); if (Array.isArray(v)) cartIds = v.filter(x => typeof x === 'string'); } catch {}
+function saveCart() { try { localStorage.setItem('cart', JSON.stringify(cartIds)); } catch {} showCart(); }
+function showCart() { const c = $('#cartcount'); c.textContent = cartIds.length; c.hidden = !cartIds.length; }
+const inCart = id => cartIds.includes(id);
+const cartButton = (id, cls = '') => `<button class="${cls}" data-s="cart" data-id="${esc(id)}" aria-pressed="${inCart(id)}" aria-label="${inCart(id) ? 'Tirar do carrinho' : 'Colocar no carrinho'}">${icon('cart')}${cls ? (inCart(id) ? 'No carrinho' : 'Comprar') : ''}</button>`;
+function toggleCart(id) {
+  inCart(id) ? cartIds = cartIds.filter(x => x !== id) : cartIds.push(id);
+  saveCart(); say(inCart(id) ? 'Foi para o carrinho.' : 'Saiu do carrinho.');
+  document.querySelectorAll(`[data-s=cart][data-id="${id}"]`).forEach(x => x.outerHTML = cartButton(id, x.className));
+}
+// frete fictício, até integrar uma cotação de verdade
+function freight(zip, count) {
+  const z = +zip[0], pac = 18 + z * 2 + (count - 1) * 2.5;
+  return { pac: ['PAC', pac, 5 + z], sedex: ['SEDEX', pac * 1.7, 2 + Math.ceil(z / 3)], maos: ['Retirar em mãos', 0, 0] };
+}
+function totals() {
+  let items = 0, ship = 0, pending = false;
+  for (const g of cartData) {
+    items += g.items.reduce((a, l) => a + l.price, 0);
+    const way = shipping.get(g.seller) || 'pac';
+    if (way !== 'maos') cep.length === 8 ? ship += freight(cep, g.items.length)[way][1] : pending = true;
+  }
+  return { items, ship, pending };
+}
+async function cartView() {
+  const view = $('#view');
+  if (!fs) { view.innerHTML = '<p>O carrinho precisa da configuração do Firebase (veja o LEIAME).</p>'; return; }
+  view.innerHTML = '<p>Carregando o carrinho…</p>';
+  try {
+    const found_ = await Promise.all(cartIds.map(async id => ({ id, d: await listings().doc(id).get() })));
+    const gone = found_.filter(x => !x.d.exists && !x.d.metadata?.fromCache).map(x => x.id);
+    if (gone.length) { cartIds = cartIds.filter(x => !gone.includes(x)); saveCart(); say(`${gone.length} anúncio(s) saíram do ar e foram tirados do carrinho.`); }
+    const items = found_.filter(x => x.d.exists).map(x => ({ ...x.d.data(), id: x.id, price: Number(x.d.data().price) }));
+    const sellers = [...new Set(items.map(l => l.seller))];
+    cartData = await Promise.all(sellers.map(async seller => ({ seller, p: (await fs.collection('profiles').doc(seller).get()).data() || {}, items: items.filter(l => l.seller === seller) })));
+    if (tab === 'cart') drawCart();
+  } catch (e) { console.error(e); if (tab === 'cart') view.innerHTML = '<p>Não consegui carregar o carrinho. Confira a internet.</p>'; }
+}
+function drawCart() {
+  if (!cartData.length) { $('#view').innerHTML = '<h2>Seu carrinho está vazio</h2><p><a href="mercado" data-link>Ver os anúncios do mercado</a></p>'; return; }
+  const t = totals(), n = cartData.reduce((a, g) => a + g.items.length, 0);
+  $('#view').innerHTML = `<h2>Carrinho de compras</h2><div class="cart"><div>${cartData.map(g => {
+    const way = shipping.get(g.seller) || 'pac', quote = cep.length === 8 ? freight(cep, g.items.length) : null;
+    return `<section class="store"><div class="seller">${avatar(g.p.photo)}<div><b>${NAME.test(g.p.username) ? `<a data-link href="${esc(g.p.username)}">${esc(g.p.name || g.p.username)}</a>` : esc(g.p.name || 'Vendedor')}</b><small>${flag(g.p.city)}${esc(g.p.city)}</small></div><span class="price">${brl(g.items.reduce((a, l) => a + l.price, 0))}</span></div>
+    ${g.items.map(l => `<div class="line">${thumbBox(byId.get(l.key) || [], thumb(l))}<div><b>${byId.has(l.key) ? `<a data-link href="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}</b><span class="tag">${esc(l.cond)}</span></div><span class="price">${brl(l.price)}</span>${picCount(l) ? `<button data-s="photos" data-id="${esc(l.id)}">${icon('image')}Ver fotos</button>` : ''}<button data-s="uncart" data-id="${esc(l.id)}" aria-label="Tirar do carrinho" title="Tirar do carrinho">${icon('trash')}</button></div>`).join('')}
+    <div class="ship" role="radiogroup" aria-label="Frete deste vendedor">${['pac', 'sedex', 'maos'].map(id => { const q = quote?.[id] || [{ pac: 'PAC', sedex: 'SEDEX', maos: 'Retirar em mãos' }[id], id === 'maos' ? 0 : null, 0]; return `<label><input type="radio" name="ship-${esc(g.seller)}" value="${id}" data-seller="${esc(g.seller)}" ${way === id ? 'checked' : ''}>${q[0]}${q[1] == null ? '' : ': ' + (q[1] ? brl(q[1]) + `, ${q[2]} dias úteis` : 'grátis')}</label>`; }).join('')}</div></section>`;
+  }).join('')}</div>
+  <aside class="summary"><form id="cepform" class="stack"><label>Seu CEP<input name="cep" inputmode="numeric" maxlength="9" placeholder="90000-000" value="${esc(cep)}"></label><button>Calcular frete</button></form>
+    <p class="mut">Frete simulado: os valores ainda não vêm de uma transportadora.</p>
+    <dl><dt>${n} ${n > 1 ? 'itens' : 'item'}</dt><dd>${brl(t.items)}</dd><dt>Frete (${cartData.length} ${cartData.length > 1 ? 'vendedores' : 'vendedor'})</dt><dd>${t.pending ? 'informe o CEP' : brl(t.ship)}</dd><dt><b>Total</b></dt><dd><b>${brl(t.items + t.ship)}</b></dd></dl>
+    <button class="pri" data-s="checkout">Fechar compra</button></aside></div>`;
+}
+// sem pagamento no site ainda: o pedido segue pelo WhatsApp de cada vendedor
+async function checkout() {
+  if (!need()) return;
+  if (totals().pending) return say('Informe o CEP e calcule o frete antes de fechar.');
+  try {
+    const rows = await Promise.all(cartData.map(async g => {
+      const phone_ = (await fs.collection('contacts').doc(g.seller).get()).data()?.whatsapp, way = shipping.get(g.seller) || 'pac';
+      const q = freight(cep.length === 8 ? cep : '00000000', g.items.length)[way];
+      const sum = g.items.reduce((a, l) => a + l.price, 0) + q[1];
+      const text = `Olá! Quero comprar na Garagem 1:64:\n${g.items.map(l => `- ${l.name} (${l.cond}): ${brl(l.price)}`).join('\n')}\n${q[0]}${q[1] ? `, frete estimado ${brl(q[1])}, CEP ${cep}` : ''}\nTotal estimado: ${brl(sum)}`;
+      return `<div class="line"><div><b>${esc(g.p.name || 'Vendedor')}</b><small>${g.items.length} ${g.items.length > 1 ? 'itens' : 'item'}, ${brl(sum)}</small></div>${phone_ ? `<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${esc(phone_.replace(/\D/g, ''))}?text=${encodeURIComponent(text)}">${icon('chat')}Enviar pedido</a>` : '<span class="mut">Sem WhatsApp cadastrado</span>'}</div>`;
+    }));
+    dialog(`<h2>Fechar compra</h2><p>O pagamento dentro do site ainda não existe. Envie o pedido a cada vendedor para combinar pagamento e envio.</p>${rows.join('')}`);
+  } catch (e) { console.error(e); say('Não consegui montar o pedido. Confira a internet.'); }
+}
+document.addEventListener('change', e => { if (e.target.dataset?.seller) { shipping.set(e.target.dataset.seller, e.target.value); drawCart(); } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'cepform') return; e.preventDefault();
+  const v = e.target.cep.value.replace(/\D/g, '');
+  if (v.length !== 8) return say('Digite um CEP com 8 números.');
+  cep = v; drawCart();
+});
 const now = () => Date.now();
 
 function need() {
@@ -49,7 +176,7 @@ function putCar(b, k) {
   b.set(ref, { units: u, wish: wish.has(k), photo: photos.get(k) || null, row: byId.get(k)?.slice(0, 11) || own.get(k)?.row || null });
 }
 // a vitrine pública leva só modelo e quantidade, nunca o valor pago
-const shelf = () => profile?.showCollection ? [...own].map(([k, o]) => ({ k, q: o.units.length })) : [];
+const shelf = () => [...own].map(([k, o]) => ({ k, q: o.units.length }));
 function change(k, mutate, extra) {
   if (!need()) return false;
   mutate();
@@ -110,6 +237,11 @@ function startCloud() {
       own = new Map(); wish = new Set(); photos = new Map();
       q.docs.forEach(d => { const c = d.data(); if (c.units.length) own.set(d.id, { units: c.units, row: c.row }); if (c.wish) wish.add(d.id); if (c.photo) photos.set(d.id, c.photo); });
       setCatalog([...own].filter(([k, o]) => !byId.has(k) && o.row).map(([, o]) => [...o.row]));
+      // coleção é sempre pública: acerta a vitrine de quem a mantinha escondida (só com dados do servidor)
+      if (profile && !q.metadata?.fromCache && JSON.stringify(profile.shelf || []) !== JSON.stringify(shelf())) {
+        profile.shelf = shelf();
+        fs.collection('profiles').doc(u.uid).set({ shelf: profile.shelf }, { merge: true }).catch(e => console.error(e));
+      }
       redraw(); if (first) { first = false; importOld(); }
     }, failed));
     unsub.push(mine().collection('sales').onSnapshot(q => { sales = q.docs.map(d => d.data()); redraw(); }, failed));
@@ -126,7 +258,7 @@ function showMe() {
 /* ---------- mercado ---------- */
 const carOf = l => byId.get(l.key) || [l.key, l.name];
 const thumb = l => l.img?.startsWith('data:image/') ? `<img src="${esc(l.img)}" alt="">` : pic(carOf(l), 320);
-const adCard = l => `<div class="item"><button class="open" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><span class="meta">${[l.cond, byId.get(l.key)?.[F.year]].filter(Boolean).map(v => `<span>${esc(v)}</span>`).join('')}</span><span class="price">${brl(Number(l.price))}</span></span></button>${byId.has(l.key) ? quick(l.key) : ''}</div>`;
+const adCard = l => `<div class="item"><button class="open" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><span class="meta">${[l.cond, byId.get(l.key)?.[F.year]].filter(Boolean).map(v => `<span>${esc(v)}</span>`).join('')}</span><span class="price">${brl(Number(l.price))}</span></span></button><div class="acts">${l.seller === user?.uid ? '' : cartButton(l.id)}${byId.has(l.key) ? quickButtons(l.key) : ''}</div></div>`;
 const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id }));
 
 async function marketView() {
@@ -145,16 +277,34 @@ function drawAds() {
   $('#ads').innerHTML = l.length ? l.map(adCard).join('') : '<p>Nenhum anúncio. Abra um carrinho da sua garagem e toque em Anunciar.</p>';
 }
 // quem está vendendo este carrinho
+let offerData = { list: [], who: new Map(), cond: '', sort: 'low' };
 async function offers(key) {
   const here = () => tab === 'car' && handle === key && $('#offers');
   if (!fs) return;
   try {
-    const l = (await ads(listings().where('key', '==', key).limit(30))).sort((a, b) => a.price - b.price);
+    const l = await ads(listings().where('key', '==', key).limit(60));
     const who = new Map(await Promise.all([...new Set(l.map(a => a.seller))].map(async id => [id, (await fs.collection('profiles').doc(id).get()).data() || {}])));
     if (!here()) return;
-    $('#offers').innerHTML = l.map(a => { const p = who.get(a.seller); return `<div class="seller">${avatar(p.photo)}<div><b>${NAME.test(p.username) ? `<a data-link href="${esc(p.username)}">${esc(p.name || p.username)}</a>` : esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div><span class="tag">${esc(a.cond)}</span><span class="price">${brl(Number(a.price))}</span><button data-s="ad" data-id="${esc(a.id)}">Ver anúncio</button></div>`; }).join('') || '<p class="mut">Ninguém está vendendo este carrinho agora.</p>';
+    offerData = { list: l.map(a => ({ ...a, price: Number(a.price) })), who, cond: '', sort: 'low' };
+    if (!l.length) { $('#offers').innerHTML = '<p class="mut">Ninguém está vendendo este carrinho agora.</p>'; return; }
+    const v = offerData.list.map(a => a.price);
+    $('#offers').innerHTML = `<div class="stats"><p><b>${brl(Math.min(...v))}</b>menor preço</p><p><b>${brl(v.reduce((a, b) => a + b, 0) / v.length)}</b>preço médio</p><p><b>${brl(Math.max(...v))}</b>maior preço</p></div>
+      <div class="row"><select id="ofcond" aria-label="Estado">${opts(CONDS.map(c => [c, c]), '', 'Qualquer estado')}</select><select id="ofsort" aria-label="Ordem"><option value="low">Menor preço</option><option value="high">Maior preço</option><option value="new">Mais recentes</option></select></div><div id="ofrows"></div>`;
+    drawOffers();
   } catch (e) { console.error(e); if (here()) $('#offers').innerHTML = '<p class="mut">Não consegui carregar os vendedores.</p>'; }
 }
+function drawOffers() {
+  const { list, who, cond, sort } = offerData;
+  const by = { low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, new: (a, b) => b.at - a.at }[sort];
+  $('#ofrows').innerHTML = list.filter(a => !cond || a.cond === cond).sort(by).map(a => { const p = who.get(a.seller); return `<div class="seller">${avatar(p.photo)}<div><b>${NAME.test(p.username) ? `<a data-link href="${esc(p.username)}">${esc(p.name || p.username)}</a>` : esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div>
+    <div><span class="tag">${esc(a.cond)}</span>${a.note ? `<p class="note"><small>${esc(a.note)}</small></p>` : ''}</div><span class="price">${brl(a.price)}</span>
+    ${picCount(a) ? `<button data-s="photos" data-id="${esc(a.id)}">${icon('image')}Ver fotos (${picCount(a)})</button>` : '<small class="mut">Sem fotos</small>'}
+    <button data-s="ad" data-id="${esc(a.id)}">${a.seller === user?.uid ? 'Gerenciar' : 'Detalhes'}</button>${a.seller === user?.uid ? '' : cartButton(a.id, 'pri')}</div>`; }).join('') || '<p class="mut">Nenhum anúncio nesse estado.</p>';
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'ofcond') { offerData.cond = e.target.value; drawOffers(); }
+  if (e.target.id === 'ofsort') { offerData.sort = e.target.value; drawOffers(); }
+});
 async function priceHistory(key) {
   const here = () => tab === 'car' && handle === key && $('#hist');
   if (!fs) return;
@@ -179,7 +329,9 @@ function sellForm(k, i) {
   if (!profile?.username || !phone) { go('editar-perfil'); return say('Complete seu perfil com WhatsApp antes de anunciar.'); }
   $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
     <label>Estado do carrinho<select name="cond">${condOptions()}</select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
-    <p class="mut">${!can.photo() ? 'O anúncio usa a imagem da wiki.' : photos.has(k) ? 'Sua foto vai junto no anúncio.' : 'Sem foto sua, o anúncio usa a imagem da wiki. Use "Usar minha foto" para mostrar o estado real.'}</p><button class="pri">Publicar anúncio</button></form>`;
+    <label class="btn">${icon('camera')}Suas fotos (até ${MAXPICS})<input type="file" accept="image/*" multiple id="adpics" hidden></label><div id="picks" class="picks"></div>
+    <p class="mut">Fotos do item real vendem mais. Sem elas, o anúncio mostra a imagem da wiki.</p><button class="pri">Publicar anúncio</button></form>`;
+  picks = [];
   $('#sell').scrollIntoView();
 }
 
@@ -191,11 +343,11 @@ async function openAd(id) {
     const p = (await fs.collection('profiles').doc(l.seller).get()).data() || {};
     const own_ = user?.uid === l.seller;
     dialog(`<div class="shot">${l.img?.startsWith('data:image/') ? `<img class="big" src="${esc(l.img)}" alt="">` : pic(carOf(l), 800, 'big')}</div><div><h2>${esc(l.name)}</h2>
-      <p class="price">${brl(Number(l.price))}</p><p>${esc(l.cond)}. ${esc(l.note)}</p><p class="mut">Vendedor: ${esc(p.name || 'sem nome')}${p.city ? '<br>' + flag(p.city) + esc(p.city) : ''}</p>` +
+      <p class="price">${brl(Number(l.price))}</p><p><span class="tag">${esc(l.cond)}</span> ${esc(l.note)}</p>${picCount(l) ? `<div class="row"><button data-s="photos" data-id="${esc(id)}">${icon('image')}Ver fotos (${picCount(l)})</button></div>` : ''}<p class="mut">Vendedor: ${esc(p.name || 'sem nome')}${p.city ? '<br>' + flag(p.city) + esc(p.city) : ''}</p>` +
       (own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
         <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}" data-cond="${esc(l.cond)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar vendido</button></form><label><input type="checkbox" id="pubad" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>
-        <div class="row"><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
-      : `<div class="row"><button class="pri" data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
+        <div class="row"><label class="btn">${icon('camera')}Trocar fotos<input type="file" accept="image/*" multiple id="repics" data-id="${esc(id)}" hidden></label><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
+      : `<div class="row">${cartButton(id, 'pri')}</div><div class="row"><button data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
 }
 /* ---------- página pública: /nome-do-usuario ---------- */
@@ -218,13 +370,14 @@ async function userView(name) {
     const iFollow = !!user && fans.some(d => d.data().by === user.uid);
     const cars = (p.shelf || []).map(x => [byId.get(x.k), Number(x.q) || 0]).filter(x => x[0]);
     const own_ = user?.uid === uid;
-    view.innerHTML = `<div class="hero">${avatar(p.photo)}<div><h2>${esc(p.name || name)}</h2><p class="mut">@${esc(name)}</p>${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
-      ${own_ ? `<a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a>` : `<div><div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div></div>`}</div>
-      <div class="stats"><p><b>${l.length}</b>à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b>na coleção</p><p><b id="fans">${fans.length}</b>seguidores</p><p><b>${ing.length}</b>seguindo</p></div>
+    view.innerHTML = `<div class="hero">${avatar(p.photo)}<div class="who"><div class="namerow"><div><h2>${esc(p.name || name)}</h2><p class="mut">@${esc(name)}</p></div>
+      <div class="stats"><p><b>${l.length}</b>à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b>na coleção</p><p><b id="fans">${fans.length}</b>seguidores</p><p><b>${ing.length}</b>seguindo</p></div></div>
+      ${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
+      <div class="heroacts">${own_ ? `<a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div>`}</div></div>
       <div class="tabs" role="tablist">${[['sale', 'tag', 'Anúncios'], ['shelf', 'car', 'Coleção']].map(([id, ic, t], i) => `<button role="tab" data-s="ptab" data-id="${id}" aria-selected="${!i}" aria-controls="${id}">${icon(ic)}${t}</button>`).join('')}</div>
       <div class="bar"><p></p>${viewToggle()}</div>
       <div id="sale" class="cards" role="tabpanel">${l.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. Abra um carrinho da garagem e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`}</div>
-      <div id="shelf" class="cards" role="tabpanel" hidden>${cars.slice(0, 120).map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${own_ ? 'Sua coleção não aparece aqui. Ligue "Mostrar minha coleção" em Editar perfil.' : 'Coleção não divulgada.'}</p>`}</div>`;
+      <div id="shelf" class="cards" role="tabpanel" hidden>${cars.slice(0, 120).map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${own_ ? 'Sua garagem está vazia.' : 'Nenhum carrinho na coleção ainda.'}</p>`}</div>`;
   } catch (e) { console.error(e); if (here()) view.innerHTML = '<p>Não consegui abrir o perfil. Confira a internet.</p>'; }
 }
 
@@ -267,7 +420,7 @@ function editView() {
     <label>Estado<span class="uf"><span id="ufflag">${flag(town)}</span><input name="uf" disabled value="${esc(town.slice(-2))}"></span></label>
     <div class="phone"><label>DDD<input name="ddd" inputmode="numeric" maxlength="2" placeholder="51" value="${esc(phone.slice(2, 4))}"></label><label>Celular<input name="cel" inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc(phone.slice(4))}"></label></div>
     <p class="mut">Só quem entrou com o Google consegue ver seu número, ao pedir contato.</p>
-    <label class="check"><input type="checkbox" name="show" ${p.showCollection ? 'checked' : ''}>Mostrar minha coleção no perfil (sem valores pagos)</label>
+    <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>
     <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>${role === 'admin' ? `<h3>Equipe</h3><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
     <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}${can.moderate() ? '<h3>Denúncias</h3><div id="reports"></div>' : ''}
     <h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
@@ -293,8 +446,8 @@ async function saveProfile(f) {
   if (isNew && (!NAME.test(username) || RESERVED.includes(username) || byId.has(username))) return say('Esse nome de usuário não vale. Use 3 a 20 letras minúsculas, números, - ou _.');
   if ((ddd || cel) && !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
   if (f.city.value.trim() && !f.city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
-  const next = { username, name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), showCollection: f.show.checked, photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
-  next.shelf = next.showCollection ? [...own].map(([k, o]) => ({ k, q: o.units.length })) : [];
+  const next = { username, name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
+  next.shelf = shelf();
   const wa = ddd ? '55' + ddd + cel : '';
   const ref = fs.collection('usernames').doc(username), c = fs.collection('contacts').doc(user.uid);
   const button = f.querySelector('button.pri'); button.disabled = true;
@@ -332,6 +485,7 @@ async function erase() {
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
   refs.push(fs.collection('contacts').doc(user.uid));
+  (await listings().where('seller', '==', user.uid).get()).docs.forEach(d => { for (let i = 0; i < MAXPICS; i++) refs.push(photosOf(d.id).doc(String(i))); });
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   // perfil e nome saem juntos, senão as regras recusam
@@ -350,6 +504,16 @@ document.addEventListener('click', async e => {
   else if (s === 'logout') firebase.auth().signOut();
   else if (s === 'sell') sellForm(handle, +i);
   else if (s === 'ad') openAd(id);
+  else if (s === 'photos') openPhotos(id);
+  else if (s === 'shot') {
+    const all = [...document.querySelectorAll('[data-s=shot]')];
+    all.forEach(x => x.setAttribute('aria-pressed', x === t));
+    $('#shown').src = t.querySelector('img').src; $('#shown').alt = `Foto ${+i + 1} de ${all.length}`;
+  }
+  else if (s === 'unpick') { picks.splice(+i, 1); drawPicks(); }
+  else if (s === 'cart') toggleCart(id);
+  else if (s === 'uncart') { toggleCart(id); cartData = cartData.map(g => ({ ...g, items: g.items.filter(l => l.id !== id) })).filter(g => g.items.length); drawCart(); }
+  else if (s === 'checkout') checkout();
   else if (s === 'follow') {
     if (!need()) return;
     const on = t.getAttribute('aria-pressed') !== 'true', ref = fs.collection('follows').doc(user.uid + '_' + u);
@@ -377,11 +541,11 @@ document.addEventListener('click', async e => {
   else if (s === 'report') { if (need()) fs.collection('reports').add({ ad: id, by: user.uid, at: now() }).then(() => say('Denúncia enviada.'), failed); }
   else if (s === 'unlist') {
     const list = units(k).map(x => { if (x.l !== id) return x; const { l, ...rest } = x; return rest; });
-    if (change(k, () => setUnits(k, list), b => b.delete(listings().doc(id)))) { $('#dlg').close(); render(); }
+    if (change(k, () => setUnits(k, list), b => dropListing(b, id))) { $('#dlg').close(); render(); }
   }
   else if (s === 'unrole') fs.collection('roles').doc(t.dataset.e).delete().then(teamList, failed);
   else if (s === 'dismiss') fs.collection('reports').doc(id).delete().then(reportList, failed);
-  else if (s === 'modremove' && confirm('Remover este anúncio de outra pessoa?')) listings().doc(id).delete().then(() => { $('#dlg').close(); render(); say('Anúncio removido.'); }, failed);
+  else if (s === 'modremove' && confirm('Remover este anúncio de outra pessoa?')) (() => { const b = fs.batch(); dropListing(b, id); return b.commit(); })().then(() => { $('#dlg').close(); render(); say('Anúncio removido.'); }, failed);
   else if (s === 'erase' && confirm('Apagar coleção, vendas, anúncios e perfil? Não dá para desfazer.')) erase().catch(failed);
 });
 
@@ -400,8 +564,8 @@ document.addEventListener('submit', async e => {
   if (f.id === 'adform') {
     const { k, i } = f.dataset, ref = listings().doc(), list = units(k).map(x => ({ ...x }));
     list[+i].l = ref.id;
-    const ad = { seller: user.uid, key: k, name: byId.get(k)[F.name], price, cond: f.cond.value, note: f.note.value.trim(), img: (can.photo() && photos.get(k)) || '', at: now() };
-    if (change(k, () => setUnits(k, list), b => b.set(ref, ad))) { $('#dlg').close(); render(); say('Anúncio publicado.'); }
+    const ad = { seller: user.uid, key: k, name: byId.get(k)[F.name], price, cond: f.cond.value, note: f.note.value.trim(), img: picks[0]?.thumb || (can.photo() && photos.get(k)) || '', pics: picks.length, at: now() };
+    if (change(k, () => setUnits(k, list), b => { b.set(ref, ad); picks.forEach((x, n) => b.set(photosOf(ref.id).doc(String(n)), { img: x.full })); })) { picks = []; $('#dlg').close(); render(); say('Anúncio publicado.'); }
   } else if (f.id === 'priceform') {
     listings().doc(f.dataset.id).update({ price }).then(() => { $('#dlg').close(); render(); say('Preço alterado.'); }, failed);
   } else {
@@ -409,7 +573,7 @@ document.addEventListener('submit', async e => {
     if (n < 0) return say('Este carrinho não está mais na sua garagem. Remova o anúncio.');
     const [gone] = list.splice(n, 1);
     const sale = { id: fs.collection('history').doc().id, key: k, name: byId.get(k)?.[F.name] || k, paid: gone.p, price, date: now(), cond: f.dataset.cond, h: $('#pubad').checked && price < 1000000 };
-    if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); if (sale.h) publish(b, sale); b.delete(listings().doc(id)); })) { $('#dlg').close(); render(); say('Venda registrada.'); }
+    if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); if (sale.h) publish(b, sale); dropListing(b, id); })) { $('#dlg').close(); render(); say('Venda registrada.'); }
   }
 });
 document.addEventListener('input', e => { if (e.target.name === 'city') suggest(e.target); });
