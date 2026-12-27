@@ -55,3 +55,7 @@ As bandeiras dos estados vêm do pacote [flags-brasil](https://github.com/Strate
 
 - Até 6 fotos por anúncio, guardadas em `listings/{id}/photos`.
 - O carrinho fica no aparelho. O frete é simulado e o pedido segue pelo WhatsApp de cada vendedor.
+
+## Detalhes do modelo
+
+O `build.py` também gera `details.json` (primeira versão do molde, descrição, base, rodas e país). A descrição é traduzida na publicação com o modelo aberto Argos (inglês → português), com cache no GitHub Actions; se o tradutor falhar, o site publica com o texto em inglês.

@@ -259,6 +259,7 @@ function showMe() {
 const carOf = l => byId.get(l.key) || [l.key, l.name];
 const thumb = l => l.img?.startsWith('data:image/') ? `<img src="${esc(l.img)}" alt="">` : pic(carOf(l), 320);
 const adCard = l => `<div class="item"><button class="open" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><span class="meta">${[l.cond, byId.get(l.key)?.[F.year]].filter(Boolean).map(v => `<span>${esc(v)}</span>`).join('')}</span><span class="price">${brl(Number(l.price))}</span></span></button><div class="acts">${l.seller === user?.uid ? '' : cartButton(l.id)}${byId.has(l.key) ? quickButtons(l.key) : ''}</div></div>`;
+const adKeys = { year: a => byId.get(a.key)?.[F.year], name: a => a.name, price: a => a.price };
 const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id }));
 
 async function marketView() {
@@ -274,7 +275,7 @@ function drawAds() {
   if (!$('#ads')) return;
   const w = norm(mq).split(/\s+/).filter(Boolean);
   const l = market.filter(a => (!mcond || a.cond === mcond) && w.every(x => norm(a.name + ' ' + (byId.get(a.key)?.s || '')).includes(x)));
-  $('#ads').innerHTML = l.length ? l.map(adCard).join('') : '<p>Nenhum anúncio. Abra um carrinho da sua garagem e toque em Anunciar.</p>';
+  $('#ads').innerHTML = l.length ? sorted(l.map(a => ({ ...a, price: Number(a.price) })), adKeys).map(adCard).join('') : '<p>Nenhum anúncio. Abra um carrinho da sua garagem e toque em Anunciar.</p>';
 }
 // quem está vendendo este carrinho
 let offerData = { list: [], who: new Map(), cond: '', sort: 'low' };
@@ -351,6 +352,14 @@ async function openAd(id) {
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
 }
 /* ---------- página pública: /nome-do-usuario ---------- */
+let profileData = null;
+function drawProfile() {
+  if (!$('#sale') || !profileData) return;
+  const { l, cars, own_ } = profileData, byPrice = sort.startsWith('price'), sale = sorted(l, adKeys);
+  const shelfList = sorted(cars, { year: x => x[0][F.year], name: x => x[0][F.name], price: x => ask(x[0]) });
+  $('#sale').innerHTML = sale.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. Abra um carrinho da garagem e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`;
+  $('#shelf').innerHTML = shelfList.slice(0, 120).map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${byPrice ? `<span class="price"><small>a partir de</small>${brl(ask(r))}</span>` : ''}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${byPrice && cars.length ? 'Nenhum destes carrinhos está à venda.' : own_ ? 'Sua garagem está vazia.' : 'Nenhum carrinho na coleção ainda.'}</p>`;
+}
 async function userView(name) {
   const here = () => tab === 'user' && handle === name;
   const view = $('#view');
@@ -370,14 +379,16 @@ async function userView(name) {
     const iFollow = !!user && fans.some(d => d.data().by === user.uid);
     const cars = (p.shelf || []).map(x => [byId.get(x.k), Number(x.q) || 0]).filter(x => x[0]);
     const own_ = user?.uid === uid;
-    view.innerHTML = `<div class="hero">${avatar(p.photo)}<div class="who"><div class="namerow"><div><h2>${esc(p.name || name)}</h2><p class="mut">@${esc(name)}</p></div>
-      <div class="stats"><p><b>${l.length}</b>à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b>na coleção</p><p><b id="fans">${fans.length}</b>seguidores</p><p><b>${ing.length}</b>seguindo</p></div></div>
-      ${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
-      <div class="heroacts">${own_ ? `<a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div>`}</div></div>
+    view.innerHTML = `<div class="hero">${avatar(p.photo)}<div class="who"><h2>${esc(p.name || name)}</h2>
+      <div class="pstats"><p><b>${l.length}</b> à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b> coleção</p><p><b id="fans">${fans.length}</b> seguidores</p><p><b>${ing.length}</b> seguindo</p></div></div>
+      <div class="bio"><p class="mut">@${esc(name)}</p>${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
+      <div class="heroacts">${own_ ? `<div class="row"><a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a></div>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div>`}</div></div>
       <div class="tabs" role="tablist">${[['sale', 'tag', 'Anúncios'], ['shelf', 'car', 'Coleção']].map(([id, ic, t], i) => `<button role="tab" data-s="ptab" data-id="${id}" aria-selected="${!i}" aria-controls="${id}">${icon(ic)}${t}</button>`).join('')}</div>
       <div class="bar"><p></p>${viewToggle()}</div>
-      <div id="sale" class="cards" role="tabpanel">${l.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. Abra um carrinho da garagem e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`}</div>
-      <div id="shelf" class="cards" role="tabpanel" hidden>${cars.slice(0, 120).map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${own_ ? 'Sua garagem está vazia.' : 'Nenhum carrinho na coleção ainda.'}</p>`}</div>`;
+      <div id="sale" class="cards" role="tabpanel"></div><div id="shelf" class="cards" role="tabpanel" hidden></div>`;
+    profileData = { l: l.map(a => ({ ...a, price: Number(a.price) })), cars, own_ };
+    if (sort.startsWith('price')) await loadAsks();
+    if (here()) drawProfile();
   } catch (e) { console.error(e); if (here()) view.innerHTML = '<p>Não consegui abrir o perfil. Confira a internet.</p>'; }
 }
 

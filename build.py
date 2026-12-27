@@ -1,21 +1,103 @@
-"""Baixa o catálogo semanal e gera catalog.json. Roda no GitHub Actions."""
-import gzip, hashlib, json, sqlite3, sys, tempfile, urllib.request
+"""Baixa o catálogo semanal e gera catalog.json e details.json. Roda no GitHub Actions."""
+import gzip, hashlib, json, pathlib, re, sqlite3, tempfile, urllib.request, zipfile
 
 BASE = "https://github.com/SuatGulen/hw-catalog/releases/latest/download/"
+MODEL = "https://argos-net.com/v1/translate-en_pb-1_9.argosmodel"  # inglês -> português do Brasil
+CACHE = pathlib.Path("traducoes.json")
 SQL = """select r.uid,r.name,r.year,
  case when s.name like 'Mattel Brick Shop%' or r.name like '%Mattel Brick Shop%' then 'brick' else r.line end,
- r.release_type,r.color,r.toy_no,s.name,r.series_no,r.col_no,i.path
- from releases r left join series s on s.id=r.series_id
+ r.release_type,r.color,r.toy_no,s.name,r.series_no,r.col_no,i.path,r.casting_id,k.designer,r.is_new_model
+ from releases r left join series s on s.id=r.series_id left join castings k on k.id=r.casting_id
  left join images i on i.id=(select x.image_id from release_images x join images m on m.id=x.image_id
    where x.release_id=r.id and m.path is not null order by (x.kind='card_back'),(x.role<>'primary'),x.ordinal limit 1)
  order by r.year desc,r.name,r.uid"""
+WHEELS = {"3SP": "3 raios", "5SP": "5 raios", "7SP": "7 raios", "10SP": "10 raios", "RL": "Redline", "RR": "Real Riders (borracha)"}
+COUNTRIES = {"malaysia": "Malásia", "thailand": "Tailândia", "china": "China", "hong kong": "Hong Kong", "hk": "Hong Kong",
+             "indonesia": "Indonésia", "usa": "EUA", "us": "EUA", "u.s.a.": "EUA", "united states": "EUA", "vietnam": "Vietnã",
+             "india": "Índia", "mexico": "México", "france": "França", "italy": "Itália"}
 
-def get(name):
-    with urllib.request.urlopen(BASE + name, timeout=120) as r:
+
+def base_type(v):
+    v = v.strip().lower()
+    if "zamac" in v: return ["ZAMAC"]
+    out = []
+    if re.search(r"pla[sc]?i?t|lastic|plasic", v): out.append("Plástico")
+    if "metal?" not in v and re.search(r"\bmetal\b|diecast", v): out.append("Metal")
+    if "resin" in v: out.append("Resina")
+    return out
+
+
+def country(v):
+    # a coluna da wiki às vezes vem deslocada (números, texto solto): só passam países conhecidos
+    return [COUNTRIES[p] for p in re.split(r"\s*(?:/|,|&|\bor\b|\band\b)\s*", v.strip().lower()) if p in COUNTRIES]
+
+
+def wheel(v):
+    v = v.strip()
+    return [f"{WHEELS[v]} ({v})" if v in WHEELS else v] if v else []
+
+
+assert base_type("Plasitc") == ["Plástico"] and base_type("Unpainted Metal") == ["Metal"] and base_type("Black") == []
+assert country("Malaysia or China") == ["Malásia", "China"] and country("50") == []
+assert wheel("5SP") == ["5 raios (5SP)"] and wheel("PR5") == ["PR5"] and wheel("") == []
+
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "garagem-build"}), timeout=300) as r:
         return r.read()
 
-manifest = json.loads(get("manifest.json"))
-packed = get("catalog.sqlite.gz")
+
+def translate(texts):
+    """Devolve {original: tradução}. Traduz só o que ainda não está no cache."""
+    done = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
+    todo = sorted({t for t in texts if t not in done})
+    if todo:
+        import ctranslate2, sentencepiece
+        folder = pathlib.Path(tempfile.mkdtemp())
+        (folder / "m.zip").write_bytes(get(MODEL))
+        zipfile.ZipFile(folder / "m.zip").extractall(folder)
+        root = next(folder.rglob("sentencepiece.model")).parent
+        sp = sentencepiece.SentencePieceProcessor(model_file=str(root / "sentencepiece.model"))
+        model = ctranslate2.Translator(str(root / "model"), compute_type="int8")
+        parts = [re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])", t.strip()) for t in todo]
+        sentences = [s for p in parts for s in p]
+        out = iter(model.translate_batch([sp.encode(s, out_type=str) for s in sentences], beam_size=2,
+                                         max_batch_size=2048, batch_type="tokens", max_decoding_length=400))
+        for text, p in zip(todo, parts):
+            done[text] = " ".join(sp.decode(next(out).hypotheses[0]).replace("▁", " ").strip() for _ in p)
+        CACHE.write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")
+        print(f"::notice title=Tradução::{len(todo)} textos novos. Exemplo: {todo[0][:300]} => {done[todo[0]][:300]}")
+    return done
+
+
+def details(db):
+    debut = {}  # primeira versão do molde: o código de estreia; sem ele, a marcada como "new model"
+    for cid, uid in db.execute("""select r.casting_id,r.uid from releases r join castings k on k.id=r.casting_id
+            where r.toy_no=k.debut_toy_no or r.is_new_model=1
+            order by (r.toy_no is k.debut_toy_no) desc, r.year, r.uid"""):
+        debut.setdefault(cid, uid)
+    castings = db.execute("select id,description,wiki_title from castings").fetchall()
+    try:
+        pt = translate([d for _, d, _ in castings if d])
+    except Exception as e:  # sem tradutor o site publica assim mesmo, com o texto em inglês
+        print(f"::warning title=Tradução falhou::{type(e).__name__}: {e}")
+        pt = {}
+    c = {cid: [debut.get(cid), pt.get(d, d or ""), title, int(d in pt)] for cid, d, title in castings}
+    v = {}
+    for uid, *values in db.execute("""select r.uid,v.base_type,v.wheel_type,v.country from variations v
+            join releases r on r.id=v.release_id order by r.uid,v.ordinal"""):
+        row = v.setdefault(uid, [[], [], []])
+        for found, clean, raw in zip(row, (base_type, wheel, country), values):
+            found += [x for x in clean(raw or "") if x not in found]
+    return {"c": c, "v": {uid: [" / ".join(x) for x in row] for uid, row in v.items() if any(row)}}
+
+
+def save(name, data):
+    pathlib.Path(name).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+manifest = json.loads(get(BASE + "manifest.json"))
+packed = get(BASE + "catalog.sqlite.gz")
 assert hashlib.sha256(packed).hexdigest() == manifest["sha256"], "arquivo corrompido"
 with tempfile.NamedTemporaryFile(delete=False) as f:
     f.write(gzip.decompress(packed))
@@ -23,6 +105,6 @@ db = sqlite3.connect(f.name)
 rows = db.execute(SQL).fetchall()
 assert len(rows) > 40000 and len({r[0] for r in rows}) == len(rows), "catálogo incompleto"
 alias = dict(db.execute("select old_uid,new_uid from release_aliases"))
-with open("catalog.json", "w", encoding="utf-8") as out:
-    json.dump({"v": manifest["version"], "r": rows, "alias": alias}, out, ensure_ascii=False, separators=(",", ":"))
+save("catalog.json", {"v": manifest["version"], "r": rows, "alias": alias})
+save("details.json", details(db))
 print(len(rows), "lançamentos")
