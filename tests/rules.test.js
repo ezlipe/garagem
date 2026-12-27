@@ -3,7 +3,7 @@ import { test, before, beforeEach, after } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch } from 'firebase/firestore';
 
 let env;
 const google = { firebase: { sign_in_provider: 'google.com' } };
@@ -107,4 +107,21 @@ test('moderador remove anúncio e lê denúncias', async () => {
   await ok(getDocs(collection(mod, 'reports')));
   await ok(deleteDoc(doc(mod, 'reports/r1')));
   await ok(deleteDoc(doc(mod, 'listings/a1')));
+});
+
+test('nome de usuário: único, um por pessoa e sem troca', async () => {
+  const claim = (uid, name) => { const db = as(uid), b = writeBatch(db); b.set(doc(db, 'usernames/' + name), { uid }); b.set(doc(db, 'profiles/' + uid), { name: uid, username: name }); return b.commit(); };
+  await no(claim('ana', 'mercado'));
+  await no(claim('ana', 'Ana Maria'));
+  await no(setDoc(doc(as('ana'), 'usernames/solto'), { uid: 'ana' }));
+  await ok(claim('ana', 'ana'));
+  await ok(getDoc(doc(anon(), 'usernames/ana')));
+  await no(claim('bia', 'ana'));
+  await no(claim('ana', 'outro-nome'));
+  await no(setDoc(doc(as('bia'), 'profiles/bia'), { name: 'b', username: 'ana' }));
+  await no(deleteDoc(doc(as('ana'), 'usernames/ana')));
+  await no(deleteDoc(doc(as('ana'), 'profiles/ana')));
+  await ok(setDoc(doc(as('ana'), 'profiles/ana'), { shelf: [] }, { merge: true }));
+  const db = as('ana'), b = writeBatch(db); b.delete(doc(db, 'usernames/ana')); b.delete(doc(db, 'profiles/ana'));
+  await ok(b.commit());
 });

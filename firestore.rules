@@ -33,8 +33,24 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow read: if true;
       allow create, update: if me(uid)
-        && request.resource.data.keys().hasOnly(['name', 'city', 'bio', 'photo', 'showCollection', 'shelf']);
-      allow delete: if me(uid);
+        && request.resource.data.keys().hasOnly(['username', 'name', 'city', 'bio', 'photo', 'showCollection', 'shelf'])
+        // escolhido uma vez: não troca nem some
+        && (resource == null || !('username' in resource.data)
+          || ('username' in request.resource.data && request.resource.data.username == resource.data.username))
+        && (!('username' in request.resource.data)
+          || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid);
+      allow delete: if me(uid) && (resource == null || !('username' in resource.data)
+        || !existsAfter(/databases/$(database)/documents/usernames/$(resource.data.username)));
+    }
+    // nome de usuário: um por pessoa, único, é o endereço do perfil
+    match /usernames/{name} {
+      allow get: if true;
+      allow create: if me(request.resource.data.uid) && request.resource.data.keys().hasOnly(['uid'])
+        && name.matches('[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]')
+        && !(name in ['garagem', 'escanear', 'mercado', 'vendidos', 'editar-perfil', 'catalogo', 'cadastro', 'admin', 'perfil', 'login', 'sair', 'index', 'config', 'social', 'manifest', 'ajuda'])
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.username == name;
+      allow delete: if me(resource.data.uid)
+        && !existsAfter(/databases/$(database)/documents/profiles/$(request.auth.uid));
     }
     // telefone: um por vez, só para quem entrou; ninguém lista todos
     match /contacts/{uid} {

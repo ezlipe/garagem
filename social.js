@@ -1,5 +1,5 @@
 // login, sincronização, perfis e mercado. Usa as variáveis do index.html.
-let fs = null, user = null, profile = null, unsub = [], market = [], mq = '', mcond = '', phone = ''; // o telefone fica fora do perfil público
+let fs = null, user = null, profile = null, unsub = [], market = [], mq = '', mcond = '', phone = '', authReady = false, loaded = false; // o telefone fica fora do perfil público
 
 // níveis: admin (dono do site) > moderador > colaborador > usuário. As regras do Firestore conferem tudo no servidor.
 const ADMIN = '93f83e823f452aac1ffb625648a53f817c313796c3f76246d527bfae179096e7'; // SHA-256 do e-mail do administrador, para não expor o endereço no repositório
@@ -16,6 +16,14 @@ async function myRole(u) {
   catch (e) { console.error(e); return ''; }
 }
 
+// o nome de usuário vira o endereço do perfil (as regras do Firestore repetem estas duas checagens)
+const NAME = /^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/;
+const RESERVED = ['garagem', 'escanear', 'mercado', 'vendidos', 'editar-perfil', 'catalogo', 'cadastro', 'admin', 'perfil', 'login', 'sair', 'index', 'config', 'social', 'manifest', 'ajuda'];
+const needsName = () => !!user && loaded && !profile?.username;
+// bandeiras dos estados (domínio público), do pacote flags-brasil
+const flag = city => { const uf = / - ([A-Z]{2})$/.exec(city || '')?.[1]; return uf ? `<img class="flag" src="https://cdn.jsdelivr.net/npm/flags-brasil@0.3.0/flags/uf/${uf.toLowerCase()}.svg" alt="" onerror="this.remove()">` : ''; };
+const avatar = url => `<img class="av" src="${esc(url?.startsWith('https://') ? url : 'icon-192.png')}" alt="" referrerpolicy="no-referrer">`;
+
 const mine = () => fs.collection('users').doc(user.uid);
 const listings = () => fs.collection('listings');
 const now = () => Date.now();
@@ -23,7 +31,7 @@ const now = () => Date.now();
 function need() {
   if (user) return true;
   if ($('#dlg').open) $('#dlg').close();
-  tab = 'profile'; render(); say('Entre com o Google para continuar.');
+  go('editar-perfil'); say('Entre com o Google para continuar.');
   return false;
 }
 const failed = e => { console.error(e); say('Não foi possível salvar na nuvem. Confira a internet e tente de novo.'); };
@@ -82,13 +90,14 @@ function startCloud() {
   firebase.auth().onAuthStateChanged(async u => {
     unsub.forEach(f => f()); unsub = [];
     user = u; role = ''; profile = null; phone = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
-    $('#me').innerHTML = u ? `<img class="av" src="${esc(u.photoURL || 'icon-192.png')}" alt="" referrerpolicy="no-referrer">` : 'Entrar';
-    if (!u) { if ($('#dlg').open) $('#dlg').close(); return render(); }
+    loaded = false; showMe();
+    if (!u) { authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
-    const redraw = () => { if (!$('#dlg').open && tab !== 'scan' && tab !== 'profile' && !document.activeElement?.matches('input,textarea,select')) render(); };
+    const redraw = () => { if (!$('#dlg').open && !['scan', 'edit', 'user'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
     try {
       profile = (await fs.collection('profiles').doc(u.uid).get()).data() || null;
       phone = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp || '';
+      loaded = true;
     } catch (e) { console.error(e); }
     let first = true;
     unsub.push(mine().collection('cars').onSnapshot(q => {
@@ -98,8 +107,14 @@ function startCloud() {
       redraw(); if (first) { first = false; importOld(); }
     }, failed));
     unsub.push(mine().collection('sales').onSnapshot(q => { sales = q.docs.map(d => d.data()); redraw(); }, failed));
-    render();
+    authReady = true; showMe();
+    needsName() ? go('editar-perfil', true) : render();
   });
+}
+function showMe() {
+  const m = $('#me');
+  m.innerHTML = user ? avatar(user.photoURL) : 'Entrar';
+  m.setAttribute('href', profile?.username || 'editar-perfil');
 }
 
 /* ---------- mercado ---------- */
@@ -144,7 +159,7 @@ function sellForm(k, i) {
   if (!need()) return;
   const u = units(k)[i];
   if (u.l) return openAd(u.l);
-  if (!phone) { $('#dlg').close(); tab = 'profile'; render(); return say('Preencha seu perfil com WhatsApp antes de anunciar.'); }
+  if (!profile?.username || !phone) { go('editar-perfil'); return say('Complete seu perfil com WhatsApp antes de anunciar.'); }
   $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
     <label>Estado<select name="cond"><option>Na cartela</option><option>Solto</option></select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
     <p class="mut">${!can.photo() ? 'O anúncio usa a imagem da wiki.' : photos.has(k) ? 'Sua foto vai junto no anúncio.' : 'Sem foto sua, o anúncio usa a imagem da wiki. Use "Usar minha foto" para mostrar o estado real.'}</p><button class="pri">Publicar anúncio</button></form>`;
@@ -159,21 +174,37 @@ async function openAd(id) {
     const p = (await fs.collection('profiles').doc(l.seller).get()).data() || {};
     const own_ = user?.uid === l.seller;
     dialog(`<div class="shot">${l.img?.startsWith('data:image/') ? `<img class="big" src="${esc(l.img)}" alt="">` : pic(carOf(l), 800, 'big')}</div><div><h2>${esc(l.name)}</h2>
-      <p class="price">${brl(Number(l.price))}</p><p>${esc(l.cond)}. ${esc(l.note)}</p><p class="mut">Vendedor: ${esc(p.name || 'sem nome')}${p.city ? ', ' + esc(p.city) : ''}</p>` +
+      <p class="price">${brl(Number(l.price))}</p><p>${esc(l.cond)}. ${esc(l.note)}</p><p class="mut">Vendedor: ${esc(p.name || 'sem nome')}${p.city ? '<br>' + flag(p.city) + esc(p.city) : ''}</p>` +
       (own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
         <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar vendido</button></form>
         <div class="row"><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
-      : `<div class="row"><button class="pri" data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">Falar no WhatsApp</button><button data-s="seller" data-u="${esc(l.seller)}">Ver perfil</button></div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'car');
+      : `<div class="row"><button class="pri" data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'car');
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
 }
-async function openSeller(uid) {
+/* ---------- página pública: /nome-do-usuario ---------- */
+async function userView(name) {
+  const here = () => tab === 'user' && handle === name;
+  const view = $('#view');
+  if (!fs) { view.innerHTML = '<p>Perfis precisam da configuração do Firebase (veja o LEIAME).</p>'; return; }
+  view.innerHTML = '<p>Carregando perfil…</p>';
   try {
+    const n = NAME.test(name) ? await fs.collection('usernames').doc(name).get() : null;
+    if (!here()) return;
+    if (!n?.exists) { view.innerHTML = '<h2>Página não encontrada</h2><p>Não existe usuário com esse endereço. <a href="./" data-link>Ir para o catálogo</a>.</p>'; return; }
+    const uid = n.data().uid;
     const p = (await fs.collection('profiles').doc(uid).get()).data() || {};
     const l = await ads(listings().where('seller', '==', uid).limit(100));
-    const cars = (p.shelf || []).map(x => [byId.get(x.k), x.q]).filter(x => x[0]);
-    dialog(`${p.photo?.startsWith('https://') ? `<img class="av" src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<h2>${esc(p.name || 'Vendedor')}</h2>${user?.uid === uid ? '<p class="mut">É assim que os outros veem seu perfil.</p>' : ''}<p class="mut">${esc(p.city)}</p><p>${esc(p.bio)}</p><h2>À venda (${l.length})</h2><div class="cards">${l.map(adCard).join('') || '<p>Nada à venda.</p>'}</div>` +
-      (cars.length ? `<h2>Coleção (${cars.length} modelos)</h2>` + `<div class="cards">${cars.slice(0, 60).map(([r, q]) => `<div class="item">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b><small>${esc(info(r))}</small></span><span class="qty">${Number(q) || 0}×</span></div>`).join('')}</div>` : ''), 'seller');
-  } catch (e) { console.error(e); say('Não consegui abrir o perfil.'); }
+    if (!here()) return;
+    const cars = (p.shelf || []).map(x => [byId.get(x.k), Number(x.q) || 0]).filter(x => x[0]);
+    const own_ = user?.uid === uid;
+    view.innerHTML = `<div class="hero">${avatar(p.photo)}<div><h2>${esc(p.name || name)}</h2><p class="mut">@${esc(name)}</p>${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
+      ${own_ ? `<a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a>` : `<div><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button><div id="contact"></div></div>`}</div>
+      <div class="stats"><p><b>${l.length}</b>à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b>na coleção</p></div>
+      <div class="tabs" role="tablist">${[['sale', 'tag', 'Anúncios'], ['shelf', 'car', 'Coleção']].map(([id, ic, t], i) => `<button role="tab" data-s="ptab" data-id="${id}" aria-selected="${!i}" aria-controls="${id}">${icon(ic)}${t}</button>`).join('')}</div>
+      <div class="bar"><p></p>${viewToggle()}</div>
+      <div id="sale" class="cards" role="tabpanel">${l.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. Abra um carrinho da garagem e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`}</div>
+      <div id="shelf" class="cards" role="tabpanel" hidden>${cars.slice(0, 120).map(([r, q]) => `<div class="item">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b><small>${esc(info(r))}</small></span><span class="qty">${q}×</span></div>`).join('') || `<p class="mut">${own_ ? 'Sua coleção não aparece aqui. Ligue "Mostrar minha coleção" em Editar perfil.' : 'Coleção não divulgada.'}</p>`}</div>`;
+  } catch (e) { console.error(e); if (here()) view.innerHTML = '<p>Não consegui abrir o perfil. Confira a internet.</p>'; }
 }
 
 /* ---------- perfil ---------- */
@@ -186,35 +217,66 @@ const loadTowns = () => towns ||= fetch('https://servicodados.ibge.gov.br/api/v1
 const cityLabel = t => `${t.n} - ${t.uf}`;
 async function suggest(input) {
   const f = input.form, box = f.querySelector('#towns'), q = norm(input.value).trim();
-  delete input.dataset.ok; f.uf.value = '';
+  delete input.dataset.ok; f.uf.value = ''; f.querySelector('#ufflag').innerHTML = '';
   if (q.length < 2) { box.innerHTML = ''; return; }
   try {
     const all = await loadTowns();
     if (norm(input.value).trim() !== q) return;
     const hit = all.filter(t => norm(t.n).startsWith(q)).concat(all.filter(t => !norm(t.n).startsWith(q) && norm(t.n).includes(q))).slice(0, 8);
-    box.innerHTML = hit.length ? hit.map(t => `<button type="button" data-s="town" data-v="${esc(cityLabel(t))}">${esc(cityLabel(t))}</button>`).join('') : '<p class="mut">Nenhuma cidade com esse nome.</p>';
+    box.innerHTML = hit.length ? hit.map(t => `<button type="button" data-s="town" data-v="${esc(cityLabel(t))}">${flag(cityLabel(t))}${esc(cityLabel(t))}</button>`).join('') : '<p class="mut">Nenhuma cidade com esse nome.</p>';
   } catch (e) { console.error(e); box.innerHTML = '<p class="mut">Não consegui carregar as cidades. Confira a internet.</p>'; }
 }
 
-async function profileView() {
-  if (!fs) { $('#view').innerHTML = '<p>O login precisa da configuração do Firebase (veja o LEIAME).</p>'; return; }
-  if (!user) { $('#view').innerHTML = '<p>Entre para salvar sua coleção, anunciar e falar com vendedores. O login é feito pelo Google; o app não recebe nem guarda sua senha.</p><button class="pri" data-s="login">Entrar com o Google</button>'; return; }
+function editView() {
+  const view = $('#view');
+  if (!fs) { view.innerHTML = '<p>O login precisa da configuração do Firebase (veja o LEIAME).</p>'; return; }
+  if (!authReady) { view.innerHTML = '<p>Carregando…</p>'; return; }
+  if (!user) { view.innerHTML = '<h2>Entrar</h2><p>Entre para salvar sua coleção, anunciar e falar com vendedores. O login é feito pelo Google; o site não recebe nem guarda sua senha.</p><button class="pri" data-s="login">Entrar com o Google</button>'; return; }
+  if (!loaded) { view.innerHTML = '<p>Não consegui carregar seu perfil. Confira a internet e recarregue a página.</p><button data-s="logout">Sair</button>'; return; }
   const p = profile || { name: user.displayName || '' };
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
-  $('#view').innerHTML = `<h2>Seu perfil</h2><p class="mut">Nível: ${ROLES[role]}</p>${profile ? `<div class="row"><button data-s="seller" data-u="${esc(user.uid)}">Ver meu perfil</button></div>` : ''}<form id="pf" class="stack">
-    <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label><label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
-    <label>Estado<input name="uf" readonly tabindex="-1" value="${esc(town.slice(-2))}"></label>
-    <div class="phone"><label>País<input value="+55" readonly tabindex="-1"></label><label>DDD<input name="ddd" inputmode="numeric" maxlength="2" placeholder="51" value="${esc(phone.slice(2, 4))}"></label><label>Celular<input name="cel" inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc(phone.slice(4))}"></label></div><p class="mut">Só quem entrou com o Google consegue ver seu número, ao tocar em um anúncio seu.</p>
-    <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label><label style="display:block"><input type="checkbox" name="show" ${p.showCollection ? 'checked' : ''} style="min-height:0"> Mostrar minha coleção no perfil (sem valores pagos)</label>
-    <button class="pri">Salvar perfil</button></form><h2>Meus anúncios</h2><div id="myads" class="cards"></div>${role === 'admin' ? `<h2>Equipe</h2><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
-    <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}${can.moderate() ? '<h2>Denúncias</h2><div id="reports"></div>' : ''}
-    <div class="row"><button data-s="logout">Sair</button><button data-s="erase">Excluir minha conta</button></div>`;
+  view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2><p class="mut">Nível: ${ROLES[role]}</p><form id="pf" class="stack">
+    <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" ${p.username ? 'disabled' : ''}></span></label>
+    <p class="mut">${p.username ? 'O nome de usuário não pode ser mudado.' : '3 a 20 letras minúsculas, números, - ou _. Não dá para mudar depois.'}</p>
+    <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
+    <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label>
+    <label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
+    <label>Estado<span class="uf"><span id="ufflag">${flag(town)}</span><input name="uf" disabled value="${esc(town.slice(-2))}"></span></label>
+    <div class="phone"><label>DDD<input name="ddd" inputmode="numeric" maxlength="2" placeholder="51" value="${esc(phone.slice(2, 4))}"></label><label>Celular<input name="cel" inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc(phone.slice(4))}"></label></div>
+    <p class="mut">Só quem entrou com o Google consegue ver seu número, ao pedir contato.</p>
+    <label class="check"><input type="checkbox" name="show" ${p.showCollection ? 'checked' : ''}>Mostrar minha coleção no perfil (sem valores pagos)</label>
+    <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>${role === 'admin' ? `<h3>Equipe</h3><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
+    <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}${can.moderate() ? '<h3>Denúncias</h3><div id="reports"></div>' : ''}
+    <h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
   if (role === 'admin') teamList();
   if (can.moderate()) reportList();
+}
+
+async function saveProfile(f) {
+  const isNew = !profile?.username, username = isNew ? f.username.value.trim().toLowerCase() : profile.username;
+  const ddd = f.ddd.value.replace(/\D/g, ''), cel = f.cel.value.replace(/\D/g, '');
+  if (isNew && (!NAME.test(username) || RESERVED.includes(username))) return say('Esse nome de usuário não vale. Use 3 a 20 letras minúsculas, números, - ou _.');
+  if ((ddd || cel) && !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
+  if (f.city.value.trim() && !f.city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
+  const next = { username, name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), showCollection: f.show.checked, photo: user.photoURL || '' };
+  next.shelf = next.showCollection ? [...own].map(([k, o]) => ({ k, q: o.units.length })) : [];
+  const wa = ddd ? '55' + ddd + cel : '';
+  const ref = fs.collection('usernames').doc(username), c = fs.collection('contacts').doc(user.uid);
+  const button = f.querySelector('button.pri'); button.disabled = true;
   try {
-    const l = await ads(listings().where('seller', '==', user.uid));
-    if ($('#myads')) $('#myads').innerHTML = l.map(adCard).join('') || '<p>Você não tem anúncios.</p>';
-  } catch (e) { console.error(e); }
+    const b = fs.batch();
+    if (isNew) {
+      const taken = await ref.get();
+      if (taken.exists && taken.data().uid !== user.uid) { button.disabled = false; return say('Esse nome já está em uso. Escolha outro.'); }
+      if (!taken.exists) b.set(ref, { uid: user.uid });
+    }
+    b.set(fs.collection('profiles').doc(user.uid), next);
+    wa ? b.set(c, { whatsapp: wa }) : b.delete(c);
+    const sent = b.commit();
+    // nome novo só vale quando o servidor confirma; o resto fica na fila se faltar internet
+    isNew ? await sent : sent.catch(failed);
+  } catch (e) { console.error(e); button.disabled = false; return say('Não consegui salvar. O nome pode já estar em uso, ou faltou internet.'); }
+  profile = next; phone = wa; showMe(); go(username); say('Perfil salvo.');
 }
 
 async function teamList() {
@@ -234,9 +296,13 @@ async function erase() {
   await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales')]) (await q.get()).docs.forEach(d => refs.push(d.ref));
-  refs.push(fs.collection('profiles').doc(user.uid), fs.collection('contacts').doc(user.uid));
+  refs.push(fs.collection('contacts').doc(user.uid));
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+  // perfil e nome saem juntos, senão as regras recusam
+  const last = fs.batch(); last.delete(fs.collection('profiles').doc(user.uid));
+  if (profile?.username) last.delete(fs.collection('usernames').doc(profile.username));
+  await last.commit();
   await user.delete();
   say('Conta excluída.');
 }
@@ -244,19 +310,21 @@ async function erase() {
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-s]'); if (!t) return;
   const { s, id, u, k, i } = t.dataset;
-  if (s === 'profile') { tab = 'profile'; render(); }
-  else if (s === 'login') firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(err => { console.error(err); say('Não foi possível entrar. Permita a janela do Google e tente de novo.'); });
+  if (s === 'login') firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(err => { console.error(err); say('Não foi possível entrar. Permita a janela do Google e tente de novo.'); });
   else if (s === 'logout') firebase.auth().signOut();
   else if (s === 'sell') sellForm($('#dlg').dataset.key, +i);
   else if (s === 'ad') openAd(id);
-  else if (s === 'seller') openSeller(u);
-  else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#towns').innerHTML = ''; }
+  else if (s === 'ptab') {
+    document.querySelectorAll('[data-s=ptab]').forEach(x => x.setAttribute('aria-selected', x === t));
+    ['sale', 'shelf'].forEach(x => $('#' + x).hidden = x !== id);
+  }
+  else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#ufflag').innerHTML = flag(t.dataset.v); f.querySelector('#towns').innerHTML = ''; }
   else if (s === 'contact') {
     if (!need()) return;
     try {
       const n = (await fs.collection('contacts').doc(u).get()).data()?.whatsapp;
       if (!n) return say('O vendedor não informou WhatsApp.');
-      $('#contact').innerHTML = `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(n.replace(/\D/g, ''))}?text=${encodeURIComponent('Olá! Vi seu anúncio na Garagem 1:64: ' + t.dataset.n)}">Abrir conversa com ${esc(n)}</a>`;
+      t.closest('dialog, .hero').querySelector('#contact').innerHTML = `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(n.replace(/\D/g, ''))}?text=${encodeURIComponent(t.dataset.n ? 'Olá! Vi seu anúncio na Garagem 1:64: ' + t.dataset.n : 'Olá! Vi seu perfil na Garagem 1:64.')}">Abrir conversa com ${esc(n)}</a>`;
     } catch (err) { failed(err); }
   }
   else if (s === 'report') { if (need()) fs.collection('reports').add({ ad: id, by: user.uid, at: now() }).then(() => say('Denúncia enviada.'), failed); }
@@ -279,19 +347,7 @@ document.addEventListener('submit', async e => {
     fs.collection('roles').doc(email).set({ role: level }).then(() => { f.reset(); teamList(); say('Função salva. Vale quando a pessoa abrir o site de novo.'); }, failed);
     return;
   }
-  if (f.id === 'pf') {
-    const ddd = f.ddd.value.replace(/\D/g, ''), cel = f.cel.value.replace(/\D/g, '');
-    if ((ddd || cel) && !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
-    if (f.city.value.trim() && !f.city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
-    const wa = ddd ? '55' + ddd + cel : '';
-    profile = { name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), showCollection: f.show.checked, photo: user.photoURL || '' };
-    profile.shelf = shelf();
-    const b = fs.batch(), c = fs.collection('contacts').doc(user.uid);
-    b.set(fs.collection('profiles').doc(user.uid), profile);
-    wa ? b.set(c, { whatsapp: wa }) : b.delete(c);
-    phone = wa; b.commit().catch(failed); render(); say('Perfil salvo.');
-    return;
-  }
+  if (f.id === 'pf') return saveProfile(f);
   const price = money(f.price.value);
   if (!price) return say('Digite um preço maior que zero.');
   if (f.id === 'adform') {
