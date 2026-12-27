@@ -125,3 +125,35 @@ test('nome de usuário: único, um por pessoa e sem troca', async () => {
   const db = as('ana'), b = writeBatch(db); b.delete(doc(db, 'usernames/ana')); b.delete(doc(db, 'profiles/ana'));
   await ok(b.commit());
 });
+
+test('seguir: só em nome próprio', async () => {
+  const f = { by: 'bia', to: 'ana', at: 1 };
+  await no(setDoc(doc(as('eva'), 'follows/bia_ana'), f));
+  await no(setDoc(doc(as('bia'), 'follows/outro'), f));
+  await no(setDoc(doc(as('bia'), 'follows/bia_bia'), { by: 'bia', to: 'bia', at: 1 }));
+  await ok(setDoc(doc(as('bia'), 'follows/bia_ana'), f));
+  await ok(getDoc(doc(anon(), 'follows/bia_ana')));
+  await no(deleteDoc(doc(as('eva'), 'follows/bia_ana')));
+  await ok(deleteDoc(doc(as('bia'), 'follows/bia_ana')));
+});
+
+test('histórico de preços: só junto com a venda e sem identificação', async () => {
+  const sale = { key: 'K-1', price: 20, paid: null }, point = { key: 'K-1', price: 20, cond: 'Loose', at: 1 };
+  await no(setDoc(doc(as('ana'), 'history/h1'), point));
+  const sell = (extra = {}) => { const db = as('ana'), b = writeBatch(db); b.set(doc(db, 'users/ana/sales/h1'), sale); b.set(doc(db, 'history/h1'), { ...point, ...extra }); return b.commit(); };
+  await no(sell({ price: 999 }));
+  await no(sell({ by: 'ana' }));
+  await ok(sell());
+  await ok(getDoc(doc(anon(), 'history/h1')));
+  await no(deleteDoc(doc(as('bia'), 'history/h1')));
+  await no(deleteDoc(doc(as('ana'), 'history/h1')));
+  const db = as('ana'), b = writeBatch(db); b.delete(doc(db, 'users/ana/sales/h1')); b.delete(doc(db, 'history/h1'));
+  await ok(b.commit());
+});
+
+test('foto de perfil e estado do anúncio', async () => {
+  await ok(setDoc(doc(as('ana'), 'profiles/ana'), { name: 'a', photo: 'data:image/jpeg;base64,AAAA' }));
+  await no(setDoc(doc(as('ana'), 'profiles/ana'), { name: 'a', photo: 'javascript:alert(1)' }));
+  await ok(setDoc(doc(as('ana'), 'listings/c1'), ad({ cond: 'Loose com detalhes' })));
+  await no(setDoc(doc(as('ana'), 'listings/c2'), ad({ cond: 'qualquer' })));
+});

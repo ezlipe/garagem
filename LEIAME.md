@@ -45,3 +45,8 @@ Sempre que `firestore.rules` mudar, publique de novo no console do Firebase (Fir
 Cada seção tem o seu (`/garagem/mercado`, `/garagem/editar-perfil`), e `/garagem/nome-do-usuario` abre o perfil público. O GitHub Pages atende esses caminhos pela cópia `404.html`. Se o repositório mudar de nome, altere o `<base href>` no `index.html`.
 
 As bandeiras dos estados vêm do pacote [flags-brasil](https://github.com/StrategicProjects/flags-brasil) (domínio público).
+
+## Página do carrinho, seguidores e preços
+
+- Cada carrinho abre em `/garagem/CÓDIGO-DO-CATÁLOGO`.
+- O histórico de preços é formado pelas vendas que os usuários marcam, sem identificação (coleção `history`). Os valores não são conferidos.

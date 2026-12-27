@@ -21,7 +21,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['seller', 'key', 'name', 'price', 'cond', 'note', 'img', 'at'])
         && text(d.key, 120) && text(d.name, 200) && text(d.note, 500)
         && d.price is number && d.price > 0 && d.price < 1000000
-        && d.cond in ['Na cartela', 'Solto'] && d.at is number
+        && d.cond in ['Novo lacrado', 'Cartela com marcas', 'Blister danificado', 'Loose', 'Loose com detalhes', 'Customizado', 'Na cartela', 'Solto'] && d.at is number
         && text(d.img, 200000) && (d.img == '' || d.img.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]*'));
     }
 
@@ -33,6 +33,9 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow read: if true;
       allow create, update: if me(uid)
+        && (!('photo' in request.resource.data) || (text(request.resource.data.photo, 100000)
+          && (request.resource.data.photo == '' || request.resource.data.photo.matches('https://.*')
+            || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]*'))))
         && request.resource.data.keys().hasOnly(['username', 'name', 'city', 'bio', 'photo', 'showCollection', 'shelf'])
         // escolhido uma vez: não troca nem some
         && (resource == null || !('username' in resource.data)
@@ -73,6 +76,26 @@ service cloud.firestore {
       allow list, delete: if isAdmin();
       allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['role'])
         && request.resource.data.role in ['colaborador', 'moderador'];
+    }
+    // seguir: cada um cria e desfaz os seus; quem é seguido também pode remover
+    match /follows/{id} {
+      allow read: if true;
+      allow create: if me(request.resource.data.by) && id == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.to != request.auth.uid && request.resource.data.keys().hasOnly(['by', 'to', 'at']);
+      allow delete: if signed() && (resource == null || resource.data.by == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+    // histórico público de preços: anônimo. Só nasce junto com uma venda particular de mesmo id.
+    match /history/{id} {
+      allow read: if true;
+      allow create: if signed() && request.resource.data.keys().hasOnly(['key', 'price', 'cond', 'at'])
+        && text(request.resource.data.key, 120) && request.resource.data.price is number
+        && request.resource.data.price > 0 && request.resource.data.price < 1000000
+        && request.resource.data.cond in ['Novo lacrado', 'Cartela com marcas', 'Blister danificado', 'Loose', 'Loose com detalhes', 'Customizado', 'Na cartela', 'Solto'] && request.resource.data.at is number
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid)/sales/$(id))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/sales/$(id)).data.price == request.resource.data.price
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/sales/$(id)).data.key == request.resource.data.key;
+      allow delete: if signed() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/sales/$(id))
+        && !existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/sales/$(id));
     }
     // denúncias: lidas pela moderação
     match /reports/{id} {

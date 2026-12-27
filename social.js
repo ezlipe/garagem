@@ -22,7 +22,13 @@ const RESERVED = ['garagem', 'escanear', 'mercado', 'vendidos', 'editar-perfil',
 const needsName = () => !!user && loaded && !profile?.username;
 // bandeiras dos estados (domínio público), do pacote flags-brasil
 const flag = city => { const uf = / - ([A-Z]{2})$/.exec(city || '')?.[1]; return uf ? `<img class="flag" src="https://cdn.jsdelivr.net/npm/flags-brasil@0.3.0/flags/uf/${uf.toLowerCase()}.svg" alt="" onerror="this.remove()">` : ''; };
-const avatar = url => `<img class="av" src="${esc(url?.startsWith('https://') ? url : 'icon-192.png')}" alt="" referrerpolicy="no-referrer">`;
+const avatar = url => `<img class="av" src="${esc(/^(https:\/\/|data:image\/jpeg;base64,)/.test(url) ? url : 'icon-192.png')}" alt="" referrerpolicy="no-referrer">`;
+
+// estado do carrinho, do melhor para o pior
+const CONDS = ['Novo lacrado', 'Cartela com marcas', 'Blister danificado', 'Loose', 'Loose com detalhes', 'Customizado'];
+const condOptions = () => CONDS.map(c => `<option>${c}</option>`).join('');
+// venda no histórico público: só carro, preço, estado e data. Mesmo id da venda particular, sem quem vendeu.
+const publish = (b, v) => b.set(fs.collection('history').doc(v.id), { key: v.key, price: v.price, cond: v.cond, at: v.date });
 
 const mine = () => fs.collection('users').doc(user.uid);
 const listings = () => fs.collection('listings');
@@ -93,7 +99,7 @@ function startCloud() {
     loaded = false; showMe();
     if (!u) { authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
-    const redraw = () => { if (!$('#dlg').open && !['scan', 'edit', 'user'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
+    const redraw = () => { if (!$('#dlg').open && !$('#sell')?.firstChild && !['scan', 'edit', 'user'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
     try {
       profile = (await fs.collection('profiles').doc(u.uid).get()).data() || null;
       phone = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp || '';
@@ -113,19 +119,19 @@ function startCloud() {
 }
 function showMe() {
   const m = $('#me');
-  m.innerHTML = user ? avatar(user.photoURL) : 'Entrar';
+  m.innerHTML = user ? avatar(profile?.photo || user.photoURL) : 'Entrar';
   m.setAttribute('href', profile?.username || 'editar-perfil');
 }
 
 /* ---------- mercado ---------- */
 const carOf = l => byId.get(l.key) || [l.key, l.name];
 const thumb = l => l.img?.startsWith('data:image/') ? `<img src="${esc(l.img)}" alt="">` : pic(carOf(l), 320);
-const adCard = l => `<button class="item" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><small>${esc([l.cond, byId.get(l.key)?.[F.year], byId.get(l.key)?.[F.color]].filter(Boolean).join(', '))}</small></span><span class="price">${brl(Number(l.price))}</span></button>`;
+const adCard = l => `<div class="item"><button class="open" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><span class="meta">${[l.cond, byId.get(l.key)?.[F.year]].filter(Boolean).map(v => `<span>${esc(v)}</span>`).join('')}</span><span class="price">${brl(Number(l.price))}</span></span></button>${byId.has(l.key) ? quick(l.key) : ''}</div>`;
 const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id }));
 
 async function marketView() {
   $('#view').innerHTML = fs ? `<input id="mq" type="search" placeholder="Buscar anúncios" aria-label="Buscar anúncios" value="${esc(mq)}" style="width:100%">
-    <div class="bar"><select id="mc" aria-label="Estado">${opts([['Na cartela', 'Na cartela'], ['Solto', 'Solto']], mcond, 'Cartela ou solto')}</select>${viewToggle()}</div><div id="ads" class="cards"><p>Carregando anúncios…</p></div>`
+    <div class="bar"><select id="mc" aria-label="Estado">${opts(CONDS.map(c => [c, c]), mcond, 'Qualquer estado')}</select>${viewToggle()}</div><div id="ads" class="cards"><p>Carregando anúncios…</p></div>`
     : '<p>O mercado precisa da configuração do Firebase (veja o LEIAME).</p>';
   if (!fs) return;
   // shortcut: busca nos 200 anúncios mais novos; paginar quando passar disso
@@ -138,12 +144,23 @@ function drawAds() {
   const l = market.filter(a => (!mcond || a.cond === mcond) && w.every(x => norm(a.name + ' ' + (byId.get(a.key)?.s || '')).includes(x)));
   $('#ads').innerHTML = l.length ? l.map(adCard).join('') : '<p>Nenhum anúncio. Abra um carrinho da sua garagem e toque em Anunciar.</p>';
 }
+// quem está vendendo este carrinho
 async function offers(key) {
+  const here = () => tab === 'car' && handle === key && $('#offers');
   if (!fs) return;
   try {
     const l = (await ads(listings().where('key', '==', key).limit(30))).sort((a, b) => a.price - b.price);
-    if ($('#dlg').dataset.key === key && $('#offers') && l.length) $('#offers').innerHTML = `<h2>À venda a partir de ${brl(l[0].price)}</h2><div class="cards">${l.map(adCard).join('')}</div>`;
-  } catch (e) { console.error(e); }
+    const who = new Map(await Promise.all([...new Set(l.map(a => a.seller))].map(async id => [id, (await fs.collection('profiles').doc(id).get()).data() || {}])));
+    if (!here()) return;
+    $('#offers').innerHTML = l.map(a => { const p = who.get(a.seller); return `<div class="seller">${avatar(p.photo)}<div><b>${NAME.test(p.username) ? `<a data-link href="${esc(p.username)}">${esc(p.name || p.username)}</a>` : esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div><span class="tag">${esc(a.cond)}</span><span class="price">${brl(Number(a.price))}</span><button data-s="ad" data-id="${esc(a.id)}">Ver anúncio</button></div>`; }).join('') || '<p class="mut">Ninguém está vendendo este carrinho agora.</p>';
+  } catch (e) { console.error(e); if (here()) $('#offers').innerHTML = '<p class="mut">Não consegui carregar os vendedores.</p>'; }
+}
+async function priceHistory(key) {
+  const here = () => tab === 'car' && handle === key && $('#hist');
+  if (!fs) return;
+  // shortcut: até 500 vendas por carrinho; agregar no servidor quando passar disso
+  try { const l = await ads(fs.collection('history').where('key', '==', key).limit(500)); if (here()) $('#hist').innerHTML = historyHtml(l); }
+  catch (e) { console.error(e); if (here()) $('#hist').innerHTML = '<p class="mut">Não consegui carregar o histórico.</p>'; }
 }
 
 function dialog(html, cls = '') { const d = $('#dlg'); d.className = cls ? 'wide' : ''; d.innerHTML = closeX + `<div class="box ${cls}">${html}</div>`; if (!d.open) d.showModal(); }
@@ -151,7 +168,7 @@ function dialog(html, cls = '') { const d = $('#dlg'); d.className = cls ? 'wide
 function unlink(id) {
   for (const [k, o] of own) if (o.units.some(u => u.l === id)) {
     change(k, () => setUnits(k, o.units.map(u => { if (u.l !== id) return u; const { l, ...rest } = u; return rest; })));
-    if ($('#dlg').open && $('#dlg').dataset.key === k) detail(k);
+    if (tab === 'car' && handle === k) render();
   }
 }
 
@@ -161,7 +178,7 @@ function sellForm(k, i) {
   if (u.l) return openAd(u.l);
   if (!profile?.username || !phone) { go('editar-perfil'); return say('Complete seu perfil com WhatsApp antes de anunciar.'); }
   $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
-    <label>Estado<select name="cond"><option>Na cartela</option><option>Solto</option></select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
+    <label>Estado do carrinho<select name="cond">${condOptions()}</select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
     <p class="mut">${!can.photo() ? 'O anúncio usa a imagem da wiki.' : photos.has(k) ? 'Sua foto vai junto no anúncio.' : 'Sem foto sua, o anúncio usa a imagem da wiki. Use "Usar minha foto" para mostrar o estado real.'}</p><button class="pri">Publicar anúncio</button></form>`;
   $('#sell').scrollIntoView();
 }
@@ -176,9 +193,9 @@ async function openAd(id) {
     dialog(`<div class="shot">${l.img?.startsWith('data:image/') ? `<img class="big" src="${esc(l.img)}" alt="">` : pic(carOf(l), 800, 'big')}</div><div><h2>${esc(l.name)}</h2>
       <p class="price">${brl(Number(l.price))}</p><p>${esc(l.cond)}. ${esc(l.note)}</p><p class="mut">Vendedor: ${esc(p.name || 'sem nome')}${p.city ? '<br>' + flag(p.city) + esc(p.city) : ''}</p>` +
       (own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
-        <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar vendido</button></form>
+        <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}" data-cond="${esc(l.cond)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar vendido</button></form><label><input type="checkbox" id="pubad" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>
         <div class="row"><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
-      : `<div class="row"><button class="pri" data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'car');
+      : `<div class="row"><button class="pri" data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
 }
 /* ---------- página pública: /nome-do-usuario ---------- */
@@ -194,16 +211,20 @@ async function userView(name) {
     const uid = n.data().uid;
     const p = (await fs.collection('profiles').doc(uid).get()).data() || {};
     const l = await ads(listings().where('seller', '==', uid).limit(100));
+    // shortcut: conta até 1000 seguidores lendo os documentos; usar contagem do servidor quando passar disso
+    const follows = fs.collection('follows');
+    const [fans, ing] = await Promise.all(['to', 'by'].map(f => follows.where(f, '==', uid).limit(1000).get().then(q => q.docs, () => []))); // perfil abre mesmo se isto falhar
     if (!here()) return;
+    const iFollow = !!user && fans.some(d => d.data().by === user.uid);
     const cars = (p.shelf || []).map(x => [byId.get(x.k), Number(x.q) || 0]).filter(x => x[0]);
     const own_ = user?.uid === uid;
     view.innerHTML = `<div class="hero">${avatar(p.photo)}<div><h2>${esc(p.name || name)}</h2><p class="mut">@${esc(name)}</p>${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
-      ${own_ ? `<a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a>` : `<div><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button><div id="contact"></div></div>`}</div>
-      <div class="stats"><p><b>${l.length}</b>à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b>na coleção</p></div>
+      ${own_ ? `<a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a>` : `<div><div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div></div>`}</div>
+      <div class="stats"><p><b>${l.length}</b>à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b>na coleção</p><p><b id="fans">${fans.length}</b>seguidores</p><p><b>${ing.length}</b>seguindo</p></div>
       <div class="tabs" role="tablist">${[['sale', 'tag', 'Anúncios'], ['shelf', 'car', 'Coleção']].map(([id, ic, t], i) => `<button role="tab" data-s="ptab" data-id="${id}" aria-selected="${!i}" aria-controls="${id}">${icon(ic)}${t}</button>`).join('')}</div>
       <div class="bar"><p></p>${viewToggle()}</div>
       <div id="sale" class="cards" role="tabpanel">${l.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. Abra um carrinho da garagem e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`}</div>
-      <div id="shelf" class="cards" role="tabpanel" hidden>${cars.slice(0, 120).map(([r, q]) => `<div class="item">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b><small>${esc(info(r))}</small></span><span class="qty">${q}×</span></div>`).join('') || `<p class="mut">${own_ ? 'Sua coleção não aparece aqui. Ligue "Mostrar minha coleção" em Editar perfil.' : 'Coleção não divulgada.'}</p>`}</div>`;
+      <div id="shelf" class="cards" role="tabpanel" hidden>${cars.slice(0, 120).map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${own_ ? 'Sua coleção não aparece aqui. Ligue "Mostrar minha coleção" em Editar perfil.' : 'Coleção não divulgada.'}</p>`}</div>`;
   } catch (e) { console.error(e); if (here()) view.innerHTML = '<p>Não consegui abrir o perfil. Confira a internet.</p>'; }
 }
 
@@ -235,7 +256,9 @@ function editView() {
   if (!loaded) { view.innerHTML = '<p>Não consegui carregar seu perfil. Confira a internet e recarregue a página.</p><button data-s="logout">Sair</button>'; return; }
   const p = profile || { name: user.displayName || '' };
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
+  newPhoto = null;
   view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2><p class="mut">Nível: ${ROLES[role]}</p><form id="pf" class="stack">
+    <div class="row" style="align-items:center"><span id="myphoto" style="flex:none">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">Usar a do Google</button></div>
     <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" ${p.username ? 'disabled' : ''}></span></label>
     <p class="mut">${p.username ? 'O nome de usuário não pode ser mudado.' : '3 a 20 letras minúsculas, números, - ou _. Não dá para mudar depois.'}</p>
     <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
@@ -252,13 +275,25 @@ function editView() {
   if (can.moderate()) reportList();
 }
 
+let newPhoto = null; // foto escolhida e ainda não salva
+function pickPhoto(url) { newPhoto = url; $('#myphoto').innerHTML = avatar(url); say('Toque em Salvar para usar esta foto.'); }
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'avatarfile' || !e.target.files[0]) return;
+  try { // recorte quadrado de 256 px
+    const img = await createImageBitmap(e.target.files[0]), side = Math.min(img.width, img.height), c = document.createElement('canvas');
+    c.width = c.height = 256;
+    c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
+    pickPhoto(c.toDataURL('image/jpeg', .85));
+  } catch { say('Não consegui abrir essa imagem.'); }
+});
+
 async function saveProfile(f) {
   const isNew = !profile?.username, username = isNew ? f.username.value.trim().toLowerCase() : profile.username;
   const ddd = f.ddd.value.replace(/\D/g, ''), cel = f.cel.value.replace(/\D/g, '');
-  if (isNew && (!NAME.test(username) || RESERVED.includes(username))) return say('Esse nome de usuário não vale. Use 3 a 20 letras minúsculas, números, - ou _.');
+  if (isNew && (!NAME.test(username) || RESERVED.includes(username) || byId.has(username))) return say('Esse nome de usuário não vale. Use 3 a 20 letras minúsculas, números, - ou _.');
   if ((ddd || cel) && !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
   if (f.city.value.trim() && !f.city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
-  const next = { username, name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), showCollection: f.show.checked, photo: user.photoURL || '' };
+  const next = { username, name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), showCollection: f.show.checked, photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
   next.shelf = next.showCollection ? [...own].map(([k, o]) => ({ k, q: o.units.length })) : [];
   const wa = ddd ? '55' + ddd + cel : '';
   const ref = fs.collection('usernames').doc(username), c = fs.collection('contacts').doc(user.uid);
@@ -295,7 +330,7 @@ async function reportList() {
 async function erase() {
   await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
   const refs = [];
-  for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales')]) (await q.get()).docs.forEach(d => refs.push(d.ref));
+  for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
   refs.push(fs.collection('contacts').doc(user.uid));
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
@@ -311,9 +346,21 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('[data-s]'); if (!t) return;
   const { s, id, u, k, i } = t.dataset;
   if (s === 'login') firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(err => { console.error(err); say('Não foi possível entrar. Permita a janela do Google e tente de novo.'); });
+  else if (s === 'gphoto') pickPhoto(user.photoURL || '');
   else if (s === 'logout') firebase.auth().signOut();
-  else if (s === 'sell') sellForm($('#dlg').dataset.key, +i);
+  else if (s === 'sell') sellForm(handle, +i);
   else if (s === 'ad') openAd(id);
+  else if (s === 'follow') {
+    if (!need()) return;
+    const on = t.getAttribute('aria-pressed') !== 'true', ref = fs.collection('follows').doc(user.uid + '_' + u);
+    t.disabled = true;
+    try {
+      await (on ? ref.set({ by: user.uid, to: u, at: now() }) : ref.delete());
+      t.setAttribute('aria-pressed', on); t.textContent = on ? 'Seguindo' : 'Seguir';
+      $('#fans').textContent = +$('#fans').textContent + (on ? 1 : -1);
+    } catch (err) { failed(err); }
+    t.disabled = false;
+  }
   else if (s === 'ptab') {
     document.querySelectorAll('[data-s=ptab]').forEach(x => x.setAttribute('aria-selected', x === t));
     ['sale', 'shelf'].forEach(x => $('#' + x).hidden = x !== id);
@@ -361,8 +408,8 @@ document.addEventListener('submit', async e => {
     const { id, k } = f.dataset, list = units(k).map(x => ({ ...x })), n = list.findIndex(x => x.l === id);
     if (n < 0) return say('Este carrinho não está mais na sua garagem. Remova o anúncio.');
     const [gone] = list.splice(n, 1);
-    const sale = { id: 'v' + now(), key: k, name: byId.get(k)?.[F.name] || k, paid: gone.p, price, date: now() };
-    if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); b.delete(listings().doc(id)); })) { $('#dlg').close(); render(); say('Venda registrada.'); }
+    const sale = { id: fs.collection('history').doc().id, key: k, name: byId.get(k)?.[F.name] || k, paid: gone.p, price, date: now(), cond: f.dataset.cond, h: $('#pubad').checked && price < 1000000 };
+    if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); if (sale.h) publish(b, sale); b.delete(listings().doc(id)); })) { $('#dlg').close(); render(); say('Venda registrada.'); }
   }
 });
 document.addEventListener('input', e => { if (e.target.name === 'city') suggest(e.target); });
