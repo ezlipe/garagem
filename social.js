@@ -149,19 +149,40 @@ async function openSeller(uid) {
     const p = (await fs.collection('profiles').doc(uid).get()).data() || {};
     const l = keep(await ads(listings().where('seller', '==', uid).limit(100)));
     const cars = (p.shelf || []).map(x => [byId.get(x.k), x.q]).filter(x => x[0]);
-    dialog(`<h2>${esc(p.name || 'Vendedor')}</h2><p class="mut">${esc(p.city)}</p><p>${esc(p.bio)}</p><h2>À venda (${l.length})</h2>${l.map(adCard).join('') || '<p>Nada à venda.</p>'}` +
+    dialog(`${p.photo?.startsWith('https://') ? `<img class="av" src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<h2>${esc(p.name || 'Vendedor')}</h2>${user?.uid === uid ? '<p class="mut">É assim que os outros veem seu perfil.</p>' : ''}<p class="mut">${esc(p.city)}</p><p>${esc(p.bio)}</p><h2>À venda (${l.length})</h2>${l.map(adCard).join('') || '<p>Nada à venda.</p>'}` +
       (cars.length ? `<h2>Coleção (${cars.length} modelos)</h2>` + cars.slice(0, 60).map(([r, q]) => `<p>${q}× ${esc(r[F.name])} <small>${esc(info(r))}</small></p>`).join('') : ''));
   } catch (e) { console.error(e); say('Não consegui abrir o perfil.'); }
 }
 
 /* ---------- perfil ---------- */
+// municípios do IBGE: a cidade só vale se escolhida da lista, e o estado vem junto
+let towns = null;
+const loadTowns = () => towns ||= fetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios')
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(l => l.map(m => ({ n: m.nome, uf: m.microrregiao?.mesorregiao?.UF?.sigla || m['regiao-imediata']?.['regiao-intermediaria']?.UF?.sigla })))
+  .catch(e => { towns = null; throw e; });
+const cityLabel = t => `${t.n} - ${t.uf}`;
+async function suggest(input) {
+  const f = input.form, box = f.querySelector('#towns'), q = norm(input.value).trim();
+  delete input.dataset.ok; f.uf.value = '';
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  try {
+    const all = await loadTowns();
+    if (norm(input.value).trim() !== q) return;
+    const hit = all.filter(t => norm(t.n).startsWith(q)).concat(all.filter(t => !norm(t.n).startsWith(q) && norm(t.n).includes(q))).slice(0, 8);
+    box.innerHTML = hit.length ? hit.map(t => `<button type="button" data-s="town" data-v="${esc(cityLabel(t))}">${esc(cityLabel(t))}</button>`).join('') : '<p class="mut">Nenhuma cidade com esse nome.</p>';
+  } catch (e) { console.error(e); box.innerHTML = '<p class="mut">Não consegui carregar as cidades. Confira a internet.</p>'; }
+}
+
 async function profileView() {
   if (!fs) { $('#view').innerHTML = '<p>O login precisa da configuração do Firebase (veja o LEIAME).</p>'; return; }
   if (!user) { $('#view').innerHTML = '<p>Entre para salvar sua coleção, anunciar e falar com vendedores. O login é feito pelo Google; o app não recebe nem guarda sua senha.</p><button class="pri" data-s="login">Entrar com o Google</button>'; return; }
   const p = profile || { name: user.displayName || '' };
-  $('#view').innerHTML = `<h2>Seu perfil</h2><form id="pf" class="stack">
-    <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label><label>Cidade<input name="city" maxlength="60" value="${esc(p.city)}"></label>
-    <label>WhatsApp com DDI e DDD<input name="whatsapp" inputmode="numeric" placeholder="5551999999999" value="${esc(phone)}"></label><p class="mut">Só quem entrou com o Google consegue ver seu número, ao tocar em um anúncio seu.</p>
+  const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
+  $('#view').innerHTML = `<h2>Seu perfil</h2>${profile ? `<div class="row"><button data-s="seller" data-u="${esc(user.uid)}">Ver meu perfil</button></div>` : ''}<form id="pf" class="stack">
+    <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label><label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
+    <label>Estado<input name="uf" readonly tabindex="-1" value="${esc(town.slice(-2))}"></label>
+    <div class="phone"><label>País<input value="+55" readonly tabindex="-1"></label><label>DDD<input name="ddd" inputmode="numeric" maxlength="2" placeholder="51" value="${esc(phone.slice(2, 4))}"></label><label>Celular<input name="cel" inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc(phone.slice(4))}"></label></div><p class="mut">Só quem entrou com o Google consegue ver seu número, ao tocar em um anúncio seu.</p>
     <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label><label style="display:block"><input type="checkbox" name="show" ${p.showCollection ? 'checked' : ''} style="min-height:0"> Mostrar minha coleção no perfil (sem valores pagos)</label>
     <button class="pri">Salvar perfil</button></form><h2>Meus anúncios</h2><div id="myads"></div>
     <div class="row"><button data-s="logout">Sair</button><button data-s="erase">Excluir minha conta</button></div>`;
@@ -191,6 +212,7 @@ document.addEventListener('click', async e => {
   else if (s === 'sell') sellForm($('#dlg').dataset.key, +i);
   else if (s === 'ad') openAd(id);
   else if (s === 'seller') openSeller(u);
+  else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#towns').innerHTML = ''; }
   else if (s === 'contact') {
     if (!need()) return;
     try {
@@ -211,14 +233,16 @@ document.addEventListener('submit', async e => {
   const f = e.target; if (!['pf', 'adform', 'priceform', 'soldform'].includes(f.id)) return;
   e.preventDefault(); if (!need()) return;
   if (f.id === 'pf') {
-    const wa = f.whatsapp.value.replace(/\D/g, '');
-    if (wa && !/^\d{10,15}$/.test(wa)) return say('WhatsApp: use DDI, DDD e número, só dígitos.');
+    const ddd = f.ddd.value.replace(/\D/g, ''), cel = f.cel.value.replace(/\D/g, '');
+    if ((ddd || cel) && !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
+    if (f.city.value.trim() && !f.city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
+    const wa = ddd ? '55' + ddd + cel : '';
     profile = { name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), showCollection: f.show.checked, photo: user.photoURL || '' };
     profile.shelf = shelf();
     const b = fs.batch(), c = fs.collection('contacts').doc(user.uid);
     b.set(fs.collection('profiles').doc(user.uid), profile);
     wa ? b.set(c, { whatsapp: wa }) : b.delete(c);
-    phone = wa; b.commit().then(() => say('Perfil salvo.'), failed);
+    phone = wa; b.commit().catch(failed); render(); say('Perfil salvo.');
     return;
   }
   const price = money(f.price.value);
@@ -238,5 +262,6 @@ document.addEventListener('submit', async e => {
     if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); b.delete(listings().doc(id)); })) { seen.delete(id); $('#dlg').close(); render(); say('Venda registrada.'); }
   }
 });
+document.addEventListener('input', e => { if (e.target.name === 'city') suggest(e.target); });
 document.addEventListener('input', e => { if (e.target.id === 'mq') { mq = e.target.value; drawAds(); } });
 document.addEventListener('change', e => { if (e.target.id === 'mc') { mcond = e.target.value; drawAds(); } });
