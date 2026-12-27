@@ -92,7 +92,7 @@ const inCart = id => cartIds.includes(id);
 const cartButton = (id, cls = '') => `<button class="${cls}" data-s="cart" data-id="${esc(id)}" aria-pressed="${inCart(id)}" aria-label="${inCart(id) ? 'Tirar do carrinho' : 'Colocar no carrinho'}">${icon('cart')}${cls ? (inCart(id) ? 'No carrinho' : 'Comprar') : ''}</button>`;
 function toggleCart(id) {
   inCart(id) ? cartIds = cartIds.filter(x => x !== id) : cartIds.push(id);
-  saveCart(); say(inCart(id) ? 'Foi para o carrinho.' : 'Saiu do carrinho.');
+  saveCart(); inCart(id) ? say('Foi para o carrinho.', ['carrinho', 'Ver carrinho']) : say('Saiu do carrinho.');
   document.querySelectorAll(`[data-s=cart][data-id="${id}"]`).forEach(x => x.outerHTML = cartButton(id, x.className));
 }
 // frete fictício, até integrar uma cotação de verdade
@@ -124,16 +124,15 @@ async function cartView() {
   } catch (e) { console.error(e); if (tab === 'cart') view.innerHTML = '<p>Não consegui carregar o carrinho. Confira a internet.</p>'; }
 }
 function drawCart() {
-  if (!cartData.length) { $('#view').innerHTML = '<h2>Seu carrinho está vazio</h2><p><a href="mercado" data-link>Ver os anúncios do mercado</a></p>'; return; }
+  if (!cartData.length) { $('#view').innerHTML = empty('Seu carrinho está vazio', 'Toque em Comprar em um anúncio. Dá para juntar vendedores diferentes.', '<a class="btn pri" data-link href="mercado">Ver o mercado</a>'); return; }
   const t = totals(), n = cartData.reduce((a, g) => a + g.items.length, 0);
-  $('#view').innerHTML = `<h2>Carrinho de compras</h2><div class="cart"><div>${cartData.map(g => {
+  $('#view').innerHTML = `<h2>Carrinho de compras</h2><div class="cart"><div class="cepbox"><form id="cepform"><label for="cepin">Seu CEP, para calcular o frete</label><div class="cepline"><input id="cepin" name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="90000-000" value="${esc(cep)}"><button>Calcular</button></div></form><p class="mut">Frete simulado: os valores ainda não vêm de uma transportadora.</p></div><div class="stores">${cartData.map(g => {
     const way = shipping.get(g.seller) || 'pac', quote = cep.length === 8 ? freight(cep, g.items.length) : null;
     return `<section class="store"><div class="seller">${avatar(g.p.photo)}<div><b>${NAME.test(g.p.username) ? `<a data-link href="${esc(g.p.username)}">${esc(g.p.name || g.p.username)}</a>` : esc(g.p.name || 'Vendedor')}</b><small>${flag(g.p.city)}${esc(g.p.city)}</small></div><span class="price">${brl(g.items.reduce((a, l) => a + l.price, 0))}</span></div>
-    ${g.items.map(l => `<div class="line">${thumbBox(byId.get(l.key) || [], thumb(l))}<div><b>${byId.has(l.key) ? `<a data-link href="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}</b><span class="tag">${esc(l.cond)}</span></div><span class="price">${brl(l.price)}</span>${picCount(l) ? `<button data-s="photos" data-id="${esc(l.id)}">${icon('image')}Ver fotos</button>` : ''}<button data-s="uncart" data-id="${esc(l.id)}" aria-label="Tirar do carrinho" title="Tirar do carrinho">${icon('trash')}</button></div>`).join('')}
+    ${g.items.map(l => `<div class="line citem">${thumbBox(byId.get(l.key) || [], thumb(l))}<div><b>${byId.has(l.key) ? `<a data-link href="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}</b><span class="tag">${esc(l.cond)}</span><span class="price">${brl(l.price)}</span>${picCount(l) ? `<button class="quiet" data-s="photos" data-id="${esc(l.id)}">${icon('image')}Ver fotos</button>` : ''}</div><button class="quiet" data-s="uncart" data-id="${esc(l.id)}" aria-label="Tirar ${esc(l.name)} do carrinho" title="Tirar do carrinho">${icon('trash')}</button></div>`).join('')}
     <div class="ship" role="radiogroup" aria-label="Frete deste vendedor">${['pac', 'sedex', 'maos'].map(id => { const q = quote?.[id] || [{ pac: 'PAC', sedex: 'SEDEX', maos: 'Retirar em mãos' }[id], id === 'maos' ? 0 : null, 0]; return `<label><input type="radio" name="ship-${esc(g.seller)}" value="${id}" data-seller="${esc(g.seller)}" ${way === id ? 'checked' : ''}>${q[0]}${q[1] == null ? '' : ': ' + (q[1] ? brl(q[1]) + `, ${q[2]} dias úteis` : 'grátis')}</label>`; }).join('')}</div></section>`;
   }).join('')}</div>
-  <aside class="summary"><form id="cepform" class="stack"><label>Seu CEP<input name="cep" inputmode="numeric" maxlength="9" placeholder="90000-000" value="${esc(cep)}"></label><button>Calcular frete</button></form>
-    <p class="mut">Frete simulado: os valores ainda não vêm de uma transportadora.</p>
+  <aside class="summary">
     <dl><dt>${n} ${n > 1 ? 'itens' : 'item'}</dt><dd>${brl(t.items)}</dd><dt>Frete (${cartData.length} ${cartData.length > 1 ? 'vendedores' : 'vendedor'})</dt><dd>${t.pending ? 'informe o CEP' : brl(t.ship)}</dd><dt><b>Total</b></dt><dd><b>${brl(t.items + t.ship)}</b></dd></dl>
     <button class="pri" data-s="checkout">Fechar compra</button></aside></div>`;
 }
@@ -263,7 +262,7 @@ const adKeys = { year: a => byId.get(a.key)?.[F.year], name: a => a.name, price:
 const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id }));
 
 async function marketView() {
-  $('#view').innerHTML = fs ? `<input id="mq" type="search" placeholder="Buscar anúncios" aria-label="Buscar anúncios" value="${esc(mq)}" style="width:100%">
+  $('#view').innerHTML = fs ? `<h2>Mercado</h2><input id="mq" type="search" placeholder="Buscar anúncios" aria-label="Buscar anúncios" value="${esc(mq)}" style="width:100%">
     <div class="bar"><select id="mc" aria-label="Estado">${opts(CONDS.map(c => [c, c]), mcond, 'Qualquer estado')}</select>${viewToggle()}</div><div id="ads" class="cards"><p>Carregando anúncios…</p></div>`
     : '<p>O mercado precisa da configuração do Firebase (veja o LEIAME).</p>';
   if (!fs) return;
@@ -275,7 +274,7 @@ function drawAds() {
   if (!$('#ads')) return;
   const w = norm(mq).split(/\s+/).filter(Boolean);
   const l = market.filter(a => (!mcond || a.cond === mcond) && w.every(x => norm(a.name + ' ' + (byId.get(a.key)?.s || '')).includes(x)));
-  $('#ads').innerHTML = l.length ? sorted(l.map(a => ({ ...a, price: Number(a.price) })), adKeys).map(adCard).join('') : '<p>Nenhum anúncio. Abra um carrinho da sua garagem e toque em Anunciar.</p>';
+  $('#ads').innerHTML = l.length ? sorted(l.map(a => ({ ...a, price: Number(a.price) })), adKeys).map(adCard).join('') : (market.length ? empty('Nenhum anúncio encontrado', 'Mude a busca ou o estado do carrinho.') : empty('Ainda não há anúncios', 'Seja o primeiro: abra um carrinho da sua garagem e toque em Anunciar.', '<a class="btn pri" data-link href="garagem">Ir para a garagem</a>'));
 }
 // quem está vendendo este carrinho
 let offerData = { list: [], who: new Map(), cond: '', sort: 'low' };
@@ -289,6 +288,8 @@ async function offers(key) {
     offerData = { list: l.map(a => ({ ...a, price: Number(a.price) })), who, cond: '', sort: 'low' };
     if (!l.length) { $('#offers').innerHTML = '<p class="mut">Ninguém está vendendo este carrinho agora.</p>'; return; }
     const v = offerData.list.map(a => a.price);
+    $('#buyjump').textContent = `${plural(v.length, 'anúncio', 'anúncios')} a partir de ${brl(Math.min(...v))}`;
+    $('#buyjump').hidden = false;
     $('#offers').innerHTML = `<div class="stats"><p><b>${brl(Math.min(...v))}</b>menor preço</p><p><b>${brl(v.reduce((a, b) => a + b, 0) / v.length)}</b>preço médio</p><p><b>${brl(Math.max(...v))}</b>maior preço</p></div>
       <div class="row"><select id="ofcond" aria-label="Estado">${opts(CONDS.map(c => [c, c]), '', 'Qualquer estado')}</select><select id="ofsort" aria-label="Ordem"><option value="low">Menor preço</option><option value="high">Maior preço</option><option value="new">Mais recentes</option></select></div><div id="ofrows"></div>`;
     drawOffers();
@@ -297,10 +298,9 @@ async function offers(key) {
 function drawOffers() {
   const { list, who, cond, sort } = offerData;
   const by = { low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, new: (a, b) => b.at - a.at }[sort];
-  $('#ofrows').innerHTML = list.filter(a => !cond || a.cond === cond).sort(by).map(a => { const p = who.get(a.seller); return `<div class="seller">${avatar(p.photo)}<div><b>${NAME.test(p.username) ? `<a data-link href="${esc(p.username)}">${esc(p.name || p.username)}</a>` : esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div>
-    <div><span class="tag">${esc(a.cond)}</span>${a.note ? `<p class="note"><small>${esc(a.note)}</small></p>` : ''}</div><span class="price">${brl(a.price)}</span>
-    ${picCount(a) ? `<button data-s="photos" data-id="${esc(a.id)}">${icon('image')}Ver fotos (${picCount(a)})</button>` : '<small class="mut">Sem fotos</small>'}
-    <button data-s="ad" data-id="${esc(a.id)}">${a.seller === user?.uid ? 'Gerenciar' : 'Detalhes'}</button>${a.seller === user?.uid ? '' : cartButton(a.id, 'pri')}</div>`; }).join('') || '<p class="mut">Nenhum anúncio nesse estado.</p>';
+  $('#ofrows').innerHTML = list.filter(a => !cond || a.cond === cond).sort(by).map(a => { const p = who.get(a.seller); return `<div class="seller offer">${avatar(p.photo)}<div class="sname"><b>${NAME.test(p.username) ? `<a data-link href="${esc(p.username)}">${esc(p.name || p.username)}</a>` : esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div><span class="price">${brl(a.price)}</span>
+    <div class="cnd"><span class="tag">${esc(a.cond)}</span>${a.note ? `<small>${esc(a.note)}</small>` : ''}</div>
+    <div class="obtns">${picCount(a) ? `<button data-s="photos" data-id="${esc(a.id)}">${icon('image')}Ver fotos (${picCount(a)})</button>` : '<small class="mut">Sem fotos</small>'}<button data-s="ad" data-id="${esc(a.id)}">${a.seller === user?.uid ? 'Gerenciar' : 'Detalhes'}</button>${a.seller === user?.uid ? '' : cartButton(a.id, 'pri')}</div></div>`; }).join('') || '<p class="mut">Nenhum anúncio nesse estado.</p>';
 }
 document.addEventListener('change', e => {
   if (e.target.id === 'ofcond') { offerData.cond = e.target.value; drawOffers(); }
@@ -344,11 +344,11 @@ async function openAd(id) {
     const p = (await fs.collection('profiles').doc(l.seller).get()).data() || {};
     const own_ = user?.uid === l.seller;
     dialog(`<div class="shot">${l.img?.startsWith('data:image/') ? `<img class="big" src="${esc(l.img)}" alt="">` : pic(carOf(l), 800, 'big')}</div><div><h2>${esc(l.name)}</h2>
-      <p class="price">${brl(Number(l.price))}</p><p><span class="tag">${esc(l.cond)}</span> ${esc(l.note)}</p>${picCount(l) ? `<div class="row"><button data-s="photos" data-id="${esc(id)}">${icon('image')}Ver fotos (${picCount(l)})</button></div>` : ''}<p class="mut">Vendedor: ${esc(p.name || 'sem nome')}${p.city ? '<br>' + flag(p.city) + esc(p.city) : ''}</p>` +
+      <p class="price">${brl(Number(l.price))}</p><p><span class="tag">${esc(l.cond)}</span> ${esc(l.note)}</p>${own_ ? '' : `<div class="row">${cartButton(id, 'pri')}</div>`}${picCount(l) ? `<div class="row"><button data-s="photos" data-id="${esc(id)}">${icon('image')}Ver fotos (${picCount(l)})</button></div>` : ''}${byId.has(l.key) ? `<p><a data-link href="${esc(l.key)}">Ver ficha e outros anúncios deste carrinho</a></p>` : ''}<div class="seller">${avatar(p.photo)}<div><b>${esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div></div>` +
       (own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
         <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}" data-cond="${esc(l.cond)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar vendido</button></form><label><input type="checkbox" id="pubad" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>
         <div class="row"><label class="btn">${icon('camera')}Trocar fotos<input type="file" accept="image/*" multiple id="repics" data-id="${esc(id)}" hidden></label><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
-      : `<div class="row">${cartButton(id, 'pri')}</div><div class="row"><button data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
+      : `<div class="row"><button data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button class="quiet" data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
 }
 /* ---------- página pública: /nome-do-usuario ---------- */
@@ -357,7 +357,7 @@ function drawProfile() {
   if (!$('#sale') || !profileData) return;
   const { l, cars, own_ } = profileData, byPrice = sort.startsWith('price'), sale = sorted(l, adKeys);
   const shelfList = sorted(cars, { year: x => x[0][F.year], name: x => x[0][F.name], price: x => ask(x[0]) });
-  $('#sale').innerHTML = sale.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. Abra um carrinho da garagem e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`;
+  $('#sale').innerHTML = sale.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. <a data-link href="garagem">Abra um carrinho da garagem</a> e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`;
   $('#shelf').innerHTML = shelfList.slice(0, 120).map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${byPrice ? `<span class="price"><small>a partir de</small>${brl(ask(r))}</span>` : ''}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${byPrice && cars.length ? 'Nenhum destes carrinhos está à venda.' : own_ ? 'Sua garagem está vazia.' : 'Nenhum carrinho na coleção ainda.'}</p>`;
 }
 async function userView(name) {
@@ -382,7 +382,7 @@ async function userView(name) {
     view.innerHTML = `<div class="hero">${avatar(p.photo)}<div class="who"><h2>${esc(p.name || name)}</h2>
       <div class="pstats"><p><b>${l.length}</b> à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b> coleção</p><p><b id="fans">${fans.length}</b> seguidores</p><p><b>${ing.length}</b> seguindo</p></div></div>
       <div class="bio"><p class="mut">@${esc(name)}</p>${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
-      <div class="heroacts">${own_ ? `<div class="row"><a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a></div>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div>`}</div></div>
+      <div class="heroacts">${own_ ? `<div class="row"><a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a><button data-act="share">${icon('share')}Compartilhar</button></div>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div>`}</div></div>
       <div class="tabs" role="tablist">${[['sale', 'tag', 'Anúncios'], ['shelf', 'car', 'Coleção']].map(([id, ic, t], i) => `<button role="tab" data-s="ptab" data-id="${id}" aria-selected="${!i}" aria-controls="${id}">${icon(ic)}${t}</button>`).join('')}</div>
       <div class="bar"><p></p>${viewToggle()}</div>
       <div id="sale" class="cards" role="tabpanel"></div><div id="shelf" class="cards" role="tabpanel" hidden></div>`;
@@ -421,8 +421,8 @@ function editView() {
   const p = profile || { name: user.displayName || '' };
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
   newPhoto = null;
-  view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2><p class="mut">Nível: ${ROLES[role]}</p><form id="pf" class="stack">
-    <div class="row" style="align-items:center"><span id="myphoto" style="flex:none">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">Usar a do Google</button></div>
+  view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}<form id="pf" class="stack">
+    <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">Usar a do Google</button></div>
     <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" ${p.username ? 'disabled' : ''}></span></label>
     <p class="mut">${p.username ? 'O nome de usuário não pode ser mudado.' : '3 a 20 letras minúsculas, números, - ou _. Não dá para mudar depois.'}</p>
     <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
