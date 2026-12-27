@@ -1,6 +1,21 @@
 // login, sincronização, perfis e mercado. Usa as variáveis do index.html.
 let fs = null, user = null, profile = null, unsub = [], market = [], mq = '', mcond = '', phone = ''; // o telefone fica fora do perfil público
 
+// níveis: admin (dono do site) > moderador > colaborador > usuário. As regras do Firestore conferem tudo no servidor.
+const ADMIN = '93f83e823f452aac1ffb625648a53f817c313796c3f76246d527bfae179096e7'; // SHA-256 do e-mail do administrador, para não expor o endereço no repositório
+const ROLES = { admin: 'Administrador', moderador: 'Moderador', colaborador: 'Colaborador', '': 'Usuário' };
+let role = '';
+const can = { photo: () => !!role, moderate: () => role === 'admin' || role === 'moderador' };
+const closeX = '<button class="x" data-act="close" aria-label="Fechar">×</button>';
+async function myRole(u) {
+  if (!u.email || !u.emailVerified) return '';
+  const email = u.email.toLowerCase();
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (hash === ADMIN) return 'admin';
+  try { const r = (await fs.collection('roles').doc(email).get()).data()?.role; return Object.hasOwn(ROLES, r) && r !== 'admin' ? r : ''; }
+  catch (e) { console.error(e); return ''; }
+}
+
 const mine = () => fs.collection('users').doc(user.uid);
 const listings = () => fs.collection('listings');
 const now = () => Date.now();
@@ -66,9 +81,10 @@ function startCloud() {
   fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   firebase.auth().onAuthStateChanged(async u => {
     unsub.forEach(f => f()); unsub = [];
-    user = u; profile = null; phone = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
+    user = u; role = ''; profile = null; phone = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
     $('#me').innerHTML = u ? `<img class="av" src="${esc(u.photoURL || 'icon-192.png')}" alt="" referrerpolicy="no-referrer">` : 'Entrar';
-    if (!u) return render();
+    if (!u) { if ($('#dlg').open) $('#dlg').close(); return render(); }
+    role = await myRole(u);
     const redraw = () => { if (!$('#dlg').open && tab !== 'scan' && tab !== 'profile' && !document.activeElement?.matches('input,textarea,select')) render(); };
     try {
       profile = (await fs.collection('profiles').doc(u.uid).get()).data() || null;
@@ -88,19 +104,17 @@ function startCloud() {
 
 /* ---------- mercado ---------- */
 const carOf = l => byId.get(l.key) || [l.key, l.name];
-const thumb = l => l.img?.startsWith('data:image/') ? `<img src="${esc(l.img)}" alt="">` : pic(carOf(l), 160);
-const adCard = l => `<button class="item" data-s="ad" data-id="${esc(l.id)}"><span class="th">${thumb(l)}</span><span><b>${esc(l.name)}</b><small>${esc([l.cond, byId.get(l.key)?.[F.year], byId.get(l.key)?.[F.color]].filter(Boolean).join(', '))}</small></span><span class="price">${brl(Number(l.price))}</span></button>`;
+const thumb = l => l.img?.startsWith('data:image/') ? `<img src="${esc(l.img)}" alt="">` : pic(carOf(l), 320);
+const adCard = l => `<button class="item" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><small>${esc([l.cond, byId.get(l.key)?.[F.year], byId.get(l.key)?.[F.color]].filter(Boolean).join(', '))}</small></span><span class="price">${brl(Number(l.price))}</span></button>`;
 const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id }));
-const seen = new Map();
-const keep = list => (list.forEach(l => seen.set(l.id, l)), list);
 
 async function marketView() {
   $('#view').innerHTML = fs ? `<input id="mq" type="search" placeholder="Buscar anúncios" aria-label="Buscar anúncios" value="${esc(mq)}" style="width:100%">
-    <div class="row"><select id="mc" aria-label="Estado">${opts([['Na cartela', 'Na cartela'], ['Solto', 'Solto']], mcond, 'Cartela ou solto')}</select></div><div id="ads"><p>Carregando anúncios…</p></div>`
+    <div class="bar"><select id="mc" aria-label="Estado">${opts([['Na cartela', 'Na cartela'], ['Solto', 'Solto']], mcond, 'Cartela ou solto')}</select>${viewToggle()}</div><div id="ads" class="cards"><p>Carregando anúncios…</p></div>`
     : '<p>O mercado precisa da configuração do Firebase (veja o LEIAME).</p>';
   if (!fs) return;
   // shortcut: busca nos 200 anúncios mais novos; paginar quando passar disso
-  try { market = keep(await ads(listings().orderBy('at', 'desc').limit(200))); drawAds(); }
+  try { market = await ads(listings().orderBy('at', 'desc').limit(200)); drawAds(); }
   catch (e) { console.error(e); if ($('#ads')) $('#ads').innerHTML = '<p>Não consegui carregar os anúncios. Confira a internet.</p>'; }
 }
 function drawAds() {
@@ -112,12 +126,19 @@ function drawAds() {
 async function offers(key) {
   if (!fs) return;
   try {
-    const l = keep(await ads(listings().where('key', '==', key).limit(30))).sort((a, b) => a.price - b.price);
-    if ($('#dlg').dataset.key === key && $('#offers') && l.length) $('#offers').innerHTML = `<h2>À venda a partir de ${brl(l[0].price)}</h2>` + l.map(adCard).join('');
+    const l = (await ads(listings().where('key', '==', key).limit(30))).sort((a, b) => a.price - b.price);
+    if ($('#dlg').dataset.key === key && $('#offers') && l.length) $('#offers').innerHTML = `<h2>À venda a partir de ${brl(l[0].price)}</h2><div class="cards">${l.map(adCard).join('')}</div>`;
   } catch (e) { console.error(e); }
 }
 
-function dialog(html) { const d = $('#dlg'); d.innerHTML = html + '<div class="row"><button data-act="close">Fechar</button></div>'; if (!d.open) d.showModal(); }
+function dialog(html, cls = '') { const d = $('#dlg'); d.className = cls ? 'wide' : ''; d.innerHTML = closeX + `<div class="box ${cls}">${html}</div>`; if (!d.open) d.showModal(); }
+// anúncio que sumiu (removido pela moderação): solta a unidade que apontava para ele
+function unlink(id) {
+  for (const [k, o] of own) if (o.units.some(u => u.l === id)) {
+    change(k, () => setUnits(k, o.units.map(u => { if (u.l !== id) return u; const { l, ...rest } = u; return rest; })));
+    if ($('#dlg').open && $('#dlg').dataset.key === k) detail(k);
+  }
+}
 
 function sellForm(k, i) {
   if (!need()) return;
@@ -126,31 +147,32 @@ function sellForm(k, i) {
   if (!phone) { $('#dlg').close(); tab = 'profile'; render(); return say('Preencha seu perfil com WhatsApp antes de anunciar.'); }
   $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
     <label>Estado<select name="cond"><option>Na cartela</option><option>Solto</option></select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
-    <p class="mut">${photos.has(k) ? 'Sua foto vai junto no anúncio.' : 'Sem foto sua, o anúncio usa a imagem da wiki. Use "Usar minha foto" para mostrar o estado real.'}</p><button class="pri">Publicar anúncio</button></form>`;
+    <p class="mut">${!can.photo() ? 'O anúncio usa a imagem da wiki.' : photos.has(k) ? 'Sua foto vai junto no anúncio.' : 'Sem foto sua, o anúncio usa a imagem da wiki. Use "Usar minha foto" para mostrar o estado real.'}</p><button class="pri">Publicar anúncio</button></form>`;
   $('#sell').scrollIntoView();
 }
 
 async function openAd(id) {
-  let l = seen.get(id);
-  try { if (!l) { const d = await listings().doc(id).get(); l = d.exists ? { ...d.data(), id } : null; }
-    if (!l) return say('Este anúncio não existe mais.');
+  try {
+    const d = await listings().doc(id).get();
+    if (!d.exists) { if (!d.metadata.fromCache) unlink(id); return say('Este anúncio não existe mais.'); }
+    const l = d.data();
     const p = (await fs.collection('profiles').doc(l.seller).get()).data() || {};
     const own_ = user?.uid === l.seller;
-    dialog(`<h2>${esc(l.name)}</h2>${l.img?.startsWith('data:image/') ? `<img class="big" src="${esc(l.img)}" alt="">` : pic(carOf(l), 600, 'big')}
+    dialog(`<div class="shot">${l.img?.startsWith('data:image/') ? `<img class="big" src="${esc(l.img)}" alt="">` : pic(carOf(l), 800, 'big')}</div><div><h2>${esc(l.name)}</h2>
       <p class="price">${brl(Number(l.price))}</p><p>${esc(l.cond)}. ${esc(l.note)}</p><p class="mut">Vendedor: ${esc(p.name || 'sem nome')}${p.city ? ', ' + esc(p.city) : ''}</p>` +
       (own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
         <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar vendido</button></form>
         <div class="row"><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
-      : `<div class="row"><button class="pri" data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">Falar no WhatsApp</button><button data-s="seller" data-u="${esc(l.seller)}">Ver perfil</button></div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">Denunciar anúncio</button>`));
+      : `<div class="row"><button class="pri" data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">Falar no WhatsApp</button><button data-s="seller" data-u="${esc(l.seller)}">Ver perfil</button></div><div id="contact"></div><button data-s="report" data-id="${esc(id)}">Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'car');
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
 }
 async function openSeller(uid) {
   try {
     const p = (await fs.collection('profiles').doc(uid).get()).data() || {};
-    const l = keep(await ads(listings().where('seller', '==', uid).limit(100)));
+    const l = await ads(listings().where('seller', '==', uid).limit(100));
     const cars = (p.shelf || []).map(x => [byId.get(x.k), x.q]).filter(x => x[0]);
-    dialog(`${p.photo?.startsWith('https://') ? `<img class="av" src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<h2>${esc(p.name || 'Vendedor')}</h2>${user?.uid === uid ? '<p class="mut">É assim que os outros veem seu perfil.</p>' : ''}<p class="mut">${esc(p.city)}</p><p>${esc(p.bio)}</p><h2>À venda (${l.length})</h2>${l.map(adCard).join('') || '<p>Nada à venda.</p>'}` +
-      (cars.length ? `<h2>Coleção (${cars.length} modelos)</h2>` + cars.slice(0, 60).map(([r, q]) => `<p>${q}× ${esc(r[F.name])} <small>${esc(info(r))}</small></p>`).join('') : ''));
+    dialog(`${p.photo?.startsWith('https://') ? `<img class="av" src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<h2>${esc(p.name || 'Vendedor')}</h2>${user?.uid === uid ? '<p class="mut">É assim que os outros veem seu perfil.</p>' : ''}<p class="mut">${esc(p.city)}</p><p>${esc(p.bio)}</p><h2>À venda (${l.length})</h2><div class="cards">${l.map(adCard).join('') || '<p>Nada à venda.</p>'}</div>` +
+      (cars.length ? `<h2>Coleção (${cars.length} modelos)</h2>` + `<div class="cards">${cars.slice(0, 60).map(([r, q]) => `<div class="item">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b><small>${esc(info(r))}</small></span><span class="qty">${Number(q) || 0}×</span></div>`).join('')}</div>` : ''), 'seller');
   } catch (e) { console.error(e); say('Não consegui abrir o perfil.'); }
 }
 
@@ -179,17 +201,33 @@ async function profileView() {
   if (!user) { $('#view').innerHTML = '<p>Entre para salvar sua coleção, anunciar e falar com vendedores. O login é feito pelo Google; o app não recebe nem guarda sua senha.</p><button class="pri" data-s="login">Entrar com o Google</button>'; return; }
   const p = profile || { name: user.displayName || '' };
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
-  $('#view').innerHTML = `<h2>Seu perfil</h2>${profile ? `<div class="row"><button data-s="seller" data-u="${esc(user.uid)}">Ver meu perfil</button></div>` : ''}<form id="pf" class="stack">
+  $('#view').innerHTML = `<h2>Seu perfil</h2><p class="mut">Nível: ${ROLES[role]}</p>${profile ? `<div class="row"><button data-s="seller" data-u="${esc(user.uid)}">Ver meu perfil</button></div>` : ''}<form id="pf" class="stack">
     <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label><label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
     <label>Estado<input name="uf" readonly tabindex="-1" value="${esc(town.slice(-2))}"></label>
     <div class="phone"><label>País<input value="+55" readonly tabindex="-1"></label><label>DDD<input name="ddd" inputmode="numeric" maxlength="2" placeholder="51" value="${esc(phone.slice(2, 4))}"></label><label>Celular<input name="cel" inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc(phone.slice(4))}"></label></div><p class="mut">Só quem entrou com o Google consegue ver seu número, ao tocar em um anúncio seu.</p>
     <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label><label style="display:block"><input type="checkbox" name="show" ${p.showCollection ? 'checked' : ''} style="min-height:0"> Mostrar minha coleção no perfil (sem valores pagos)</label>
-    <button class="pri">Salvar perfil</button></form><h2>Meus anúncios</h2><div id="myads"></div>
+    <button class="pri">Salvar perfil</button></form><h2>Meus anúncios</h2><div id="myads" class="cards"></div>${role === 'admin' ? `<h2>Equipe</h2><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
+    <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}${can.moderate() ? '<h2>Denúncias</h2><div id="reports"></div>' : ''}
     <div class="row"><button data-s="logout">Sair</button><button data-s="erase">Excluir minha conta</button></div>`;
+  if (role === 'admin') teamList();
+  if (can.moderate()) reportList();
   try {
-    const l = keep(await ads(listings().where('seller', '==', user.uid)));
+    const l = await ads(listings().where('seller', '==', user.uid));
     if ($('#myads')) $('#myads').innerHTML = l.map(adCard).join('') || '<p>Você não tem anúncios.</p>';
   } catch (e) { console.error(e); }
+}
+
+async function teamList() {
+  try {
+    const l = (await fs.collection('roles').get()).docs;
+    if ($('#team')) $('#team').innerHTML = l.map(d => `<div class="bar"><p>${esc(d.id)}<br><small>${esc(ROLES[d.data().role] || '')}</small></p><button data-s="unrole" data-e="${esc(d.id)}">Retirar função</button></div>`).join('') || '<p class="mut">Ninguém além de você.</p>';
+  } catch (e) { console.error(e); if ($('#team')) $('#team').innerHTML = '<p>Não consegui carregar a equipe. Confira se as regras novas foram publicadas no Firebase.</p>'; }
+}
+async function reportList() {
+  try {
+    const l = (await fs.collection('reports').limit(50).get()).docs;
+    if ($('#reports')) $('#reports').innerHTML = l.map(d => `<div class="row"><button data-s="ad" data-id="${esc(d.data().ad)}">Ver anúncio</button><button data-s="dismiss" data-id="${esc(d.id)}">Dispensar</button></div>`).join('') || '<p class="mut">Nenhuma denúncia.</p>';
+  } catch (e) { console.error(e); if ($('#reports')) $('#reports').innerHTML = '<p>Não consegui carregar as denúncias.</p>'; }
 }
 
 async function erase() {
@@ -224,14 +262,23 @@ document.addEventListener('click', async e => {
   else if (s === 'report') { if (need()) fs.collection('reports').add({ ad: id, by: user.uid, at: now() }).then(() => say('Denúncia enviada.'), failed); }
   else if (s === 'unlist') {
     const list = units(k).map(x => { if (x.l !== id) return x; const { l, ...rest } = x; return rest; });
-    if (change(k, () => setUnits(k, list), b => b.delete(listings().doc(id)))) { seen.delete(id); $('#dlg').close(); render(); }
+    if (change(k, () => setUnits(k, list), b => b.delete(listings().doc(id)))) { $('#dlg').close(); render(); }
   }
+  else if (s === 'unrole') fs.collection('roles').doc(t.dataset.e).delete().then(teamList, failed);
+  else if (s === 'dismiss') fs.collection('reports').doc(id).delete().then(reportList, failed);
+  else if (s === 'modremove' && confirm('Remover este anúncio de outra pessoa?')) listings().doc(id).delete().then(() => { $('#dlg').close(); render(); say('Anúncio removido.'); }, failed);
   else if (s === 'erase' && confirm('Apagar coleção, vendas, anúncios e perfil? Não dá para desfazer.')) erase().catch(failed);
 });
 
 document.addEventListener('submit', async e => {
-  const f = e.target; if (!['pf', 'adform', 'priceform', 'soldform'].includes(f.id)) return;
+  const f = e.target; if (!['pf', 'adform', 'priceform', 'soldform', 'roleform'].includes(f.id)) return;
   e.preventDefault(); if (!need()) return;
+  if (f.id === 'roleform') {
+    const email = f.email.value.trim().toLowerCase(), level = f.level.value;
+    if (!/^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/.test(email)) return say('Confira o e-mail.');
+    fs.collection('roles').doc(email).set({ role: level }).then(() => { f.reset(); teamList(); say('Função salva. Vale quando a pessoa abrir o site de novo.'); }, failed);
+    return;
+  }
   if (f.id === 'pf') {
     const ddd = f.ddd.value.replace(/\D/g, ''), cel = f.cel.value.replace(/\D/g, '');
     if ((ddd || cel) && !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
@@ -250,16 +297,16 @@ document.addEventListener('submit', async e => {
   if (f.id === 'adform') {
     const { k, i } = f.dataset, ref = listings().doc(), list = units(k).map(x => ({ ...x }));
     list[+i].l = ref.id;
-    const ad = { seller: user.uid, key: k, name: byId.get(k)[F.name], price, cond: f.cond.value, note: f.note.value.trim(), img: photos.get(k) || '', at: now() };
-    if (change(k, () => setUnits(k, list), b => b.set(ref, ad))) { seen.set(ref.id, { ...ad, id: ref.id }); $('#dlg').close(); render(); say('Anúncio publicado.'); }
+    const ad = { seller: user.uid, key: k, name: byId.get(k)[F.name], price, cond: f.cond.value, note: f.note.value.trim(), img: (can.photo() && photos.get(k)) || '', at: now() };
+    if (change(k, () => setUnits(k, list), b => b.set(ref, ad))) { $('#dlg').close(); render(); say('Anúncio publicado.'); }
   } else if (f.id === 'priceform') {
-    listings().doc(f.dataset.id).update({ price }).then(() => { const l = seen.get(f.dataset.id); if (l) l.price = price; $('#dlg').close(); render(); say('Preço alterado.'); }, failed);
+    listings().doc(f.dataset.id).update({ price }).then(() => { $('#dlg').close(); render(); say('Preço alterado.'); }, failed);
   } else {
     const { id, k } = f.dataset, list = units(k).map(x => ({ ...x })), n = list.findIndex(x => x.l === id);
     if (n < 0) return say('Este carrinho não está mais na sua garagem. Remova o anúncio.');
     const [gone] = list.splice(n, 1);
     const sale = { id: 'v' + now(), key: k, name: byId.get(k)?.[F.name] || k, paid: gone.p, price, date: now() };
-    if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); b.delete(listings().doc(id)); })) { seen.delete(id); $('#dlg').close(); render(); say('Venda registrada.'); }
+    if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); b.delete(listings().doc(id)); })) { $('#dlg').close(); render(); say('Venda registrada.'); }
   }
 });
 document.addEventListener('input', e => { if (e.target.name === 'city') suggest(e.target); });

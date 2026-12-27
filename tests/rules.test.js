@@ -1,17 +1,22 @@
 // Regras de segurança contra o emulador, com usuários fictícios.
 import { test, before, beforeEach, after } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection } from 'firebase/firestore';
 
 let env;
 const google = { firebase: { sign_in_provider: 'google.com' } };
 const as = uid => env.authenticatedContext(uid, google).firestore();
+// no teste, o administrador é um endereço fictício
+const rules = readFileSync('../firestore.rules', 'utf8').replace('93f83e823f452aac1ffb625648a53f817c313796c3f76246d527bfae179096e7', createHash('sha256').update('chefe@exemplo.com').digest('hex'));
+const mail = (uid, email, verified = true) => env.authenticatedContext(uid, { ...google, email, email_verified: verified }).firestore();
+const photo = 'data:image/jpeg;base64,AAAA';
 const anon = () => env.unauthenticatedContext().firestore();
 const ad = (extra = {}) => ({ seller: 'ana', key: 'HYY35-1', name: 'Carro', price: 35, cond: 'Solto', note: '', img: '', at: 1, ...extra });
 
 before(async () => {
-  env = await initializeTestEnvironment({ projectId: 'demo-garagem', firestore: { rules: readFileSync('../firestore.rules', 'utf8') } });
+  env = await initializeTestEnvironment({ projectId: 'demo-garagem', firestore: { rules } });
 });
 after(() => env.cleanup());
 beforeEach(async () => {
@@ -22,6 +27,10 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users/ana/sales/v1'), { price: 30, paid: 10 });
     await setDoc(doc(db, 'contacts/ana'), { whatsapp: '5551999999999' });
     await setDoc(doc(db, 'listings/a1'), ad());
+    await setDoc(doc(db, 'listings/a2'), ad({ img: photo }));
+    await setDoc(doc(db, 'roles/mod@exemplo.com'), { role: 'moderador' });
+    await setDoc(doc(db, 'roles/col@exemplo.com'), { role: 'colaborador' });
+    await setDoc(doc(db, 'reports/r1'), { ad: 'a1', by: 'bia', at: 1 });
   });
 });
 
@@ -67,4 +76,35 @@ test('perfil: leitura pública, escrita só do dono', async () => {
 test('login que não é do Google não grava', async () => {
   const db = env.authenticatedContext('eva', { firebase: { sign_in_provider: 'password' } }).firestore();
   await no(setDoc(doc(db, 'users/eva/cars/x'), { units: [] }));
+});
+
+test('só o administrador concede funções', async () => {
+  const chefe = mail('c', 'chefe@exemplo.com'), bia = mail('bia', 'bia@exemplo.com');
+  await ok(setDoc(doc(chefe, 'roles/bia@exemplo.com'), { role: 'colaborador' }));
+  await ok(getDocs(collection(chefe, 'roles')));
+  await ok(getDoc(doc(bia, 'roles/bia@exemplo.com')));
+  await no(getDoc(doc(bia, 'roles/mod@exemplo.com')));
+  await no(getDocs(collection(bia, 'roles')));
+  await no(setDoc(doc(bia, 'roles/bia@exemplo.com'), { role: 'moderador' }));
+  await no(setDoc(doc(mail('m', 'mod@exemplo.com'), 'roles/bia@exemplo.com'), { role: 'moderador' }));
+  await no(setDoc(doc(mail('x', 'chefe@exemplo.com', false), 'roles/bia@exemplo.com'), { role: 'moderador' }));
+  await no(setDoc(doc(chefe, 'roles/bia@exemplo.com'), { role: 'admin' }));
+});
+
+test('foto no anúncio só para quem tem função', async () => {
+  await no(setDoc(doc(mail('bia', 'bia@exemplo.com'), 'listings/f1'), ad({ seller: 'bia', img: photo })));
+  await ok(setDoc(doc(mail('col', 'col@exemplo.com'), 'listings/f2'), ad({ seller: 'col', img: photo })));
+  await ok(setDoc(doc(mail('c', 'chefe@exemplo.com'), 'listings/f3'), ad({ seller: 'c', img: photo })));
+  await ok(updateDoc(doc(mail('ana', 'ana@exemplo.com'), 'listings/a2'), { price: 50 }));
+  await no(updateDoc(doc(mail('ana', 'ana@exemplo.com'), 'listings/a1'), { img: photo }));
+});
+
+test('moderador remove anúncio e lê denúncias', async () => {
+  const col = mail('col', 'col@exemplo.com'), mod = mail('m', 'mod@exemplo.com');
+  await no(deleteDoc(doc(col, 'listings/a1')));
+  await no(getDocs(collection(col, 'reports')));
+  await no(updateDoc(doc(mod, 'listings/a1'), { price: 1 }));
+  await ok(getDocs(collection(mod, 'reports')));
+  await ok(deleteDoc(doc(mod, 'reports/r1')));
+  await ok(deleteDoc(doc(mod, 'listings/a1')));
 });

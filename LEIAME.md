@@ -30,3 +30,12 @@ Coleção, valores pagos e vendas ficam na sua conta, visíveis só para você. 
 
 ## Créditos
 Dados e imagens: Hot Wheels Wiki (CC BY-SA; imagens dos respectivos autores), via github.com/SuatGulen/hw-catalog.
+
+## Níveis de usuário
+
+- **Administrador**: o dono do site (reconhecido pelo e-mail do Google). Dá e retira funções em Perfil > Equipe e vê o botão "Atualizar catálogo".
+- **Moderador**: usa foto própria, remove anúncios de outras pessoas e vê as denúncias.
+- **Colaborador**: usa foto própria.
+- **Usuário**: os anúncios usam a imagem da wiki.
+
+Sempre que `firestore.rules` mudar, publique de novo no console do Firebase (Firestore > Regras > Publicar).

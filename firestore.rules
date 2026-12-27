@@ -5,6 +5,16 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
     function me(uid) { return signed() && request.auth.uid == uid; }
+    // níveis: o administrador é reconhecido pelo SHA-256 do e-mail; os demais, por roles/{e-mail}
+    function verified() { return signed() && request.auth.token.email_verified == true; }
+    function isAdmin() {
+      return verified() && hashing.sha256(request.auth.token.email.lower()).toHexString().lower()
+        == '93f83e823f452aac1ffb625648a53f817c313796c3f76246d527bfae179096e7';
+    }
+    function rolePath() { return /databases/$(database)/documents/roles/$(request.auth.token.email.lower()); }
+    function hasRole(list) { return verified() && exists(rolePath()) && get(rolePath()).data.role in list; }
+    function canPhoto() { return isAdmin() || hasRole(['colaborador', 'moderador']); }
+    function canModerate() { return isAdmin() || hasRole(['moderador']); }
     function text(v, max) { return v is string && v.size() <= max; }
     function validAd() {
       let d = request.resource.data;
@@ -35,14 +45,24 @@ service cloud.firestore {
     }
     match /listings/{id} {
       allow read: if true;
-      allow create: if signed() && request.resource.data.seller == request.auth.uid && validAd();
-      allow update: if me(resource.data.seller) && request.resource.data.seller == resource.data.seller && validAd();
-      allow delete: if signed() && (resource == null || resource.data.seller == request.auth.uid);
+      allow create: if signed() && request.resource.data.seller == request.auth.uid && validAd()
+        && (request.resource.data.img == '' || canPhoto());
+      allow update: if me(resource.data.seller) && request.resource.data.seller == resource.data.seller && validAd()
+        && (request.resource.data.img == '' || request.resource.data.img == resource.data.img || canPhoto());
+      allow delete: if signed() && (resource == null || resource.data.seller == request.auth.uid || canModerate());
     }
-    // denúncias: você lê pelo console do Firebase
+    // funções: só o administrador concede ou retira; cada um lê a própria
+    match /roles/{email} {
+      allow get: if isAdmin() || (verified() && request.auth.token.email.lower() == email);
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['role'])
+        && request.resource.data.role in ['colaborador', 'moderador'];
+    }
+    // denúncias: lidas pela moderação
     match /reports/{id} {
       allow create: if signed() && request.resource.data.by == request.auth.uid
         && request.resource.data.keys().hasOnly(['ad', 'by', 'at']) && text(request.resource.data.ad, 100);
+      allow read, delete: if canModerate();
     }
   }
 }
