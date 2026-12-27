@@ -1,8 +1,9 @@
-// Cole aqui o objeto do Firebase (Configurações do projeto > Seus apps > App da Web).
-// Esses valores são públicos; quem protege os dados são as regras em firestore.rules.
+// Valores públicos do app web no Firebase; quem protege os dados são as regras em firestore.rules.
 window.FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyAIsqRrDL_7VRhFSwtP-KgbI6WZ-cJiA9U",
+  authDomain: "garagem-17158.firebaseapp.com",
+  projectId: "garagem-17158",
+  storageBucket: "garagem-17158.firebasestorage.app",
+  messagingSenderId: "676404574505",
+  appId: "1:676404574505:web:430e34061cf9740eba9f38"
 };
