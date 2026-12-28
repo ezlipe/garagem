@@ -445,7 +445,7 @@ function soldView(){if(anon()){$('#view').innerHTML=empty('Suas vendas ficam na 
 
 // deslogado: sem recursos de coleção (as regras do Firestore já barram a escrita; aqui é só a tela)
 const anon=()=>!!fs&&!user;
-function render(){document.body.classList.toggle('anon',anon());$('#anonbar').hidden=!(anon()&&authReady);if(anon()){store=false;flt.own=''}pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'Garagem 1:64';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
+function render(){document.body.classList.toggle('anon',anon());$('#anonbar').hidden=!(anon()&&authReady)||['gar','sold','edit'].includes(tab);if(anon()){store=false;flt.own=''}pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'Garagem 1:64';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
   $('#view').className=['scan','sold','edit'].includes(tab)?'narrow':'';
   tab==='scan'?scanView():tab==='sold'?soldView():tab==='market'?marketView():tab==='edit'?editView():tab==='user'?userView(handle):tab==='car'?carView(handle):tab==='cart'?cartView():listView()}
 
