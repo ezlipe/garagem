@@ -37,11 +37,14 @@ def wheel(v):
     return [f"{WHEELS[v]} ({v})" if v in WHEELS else v] if v else []
 
 
-def tire(v):
-    # a base não tem campo de pneu: Real Riders (código com RR) é borracha; as demais rodas são de plástico
-    v = v.strip()
-    if not v: return []
-    return ["Borracha (Real Riders)" if re.search(r"RR|[Rr]eal [Rr]ider|[Rr]ubber", v) else "Plástico"]
+def tire(line, kind, year, wheels):
+    """A fonte não tem campo de pneu. Regra conferida nos dados: em mainline só o STH usa borracha;
+    antes de 2013 houve exceções, marcadas no código da roda (RR). Nas outras linhas vale o código."""
+    if line == "mainline" and kind == "sth": rubber = True
+    elif line == "mainline" and (year or 0) >= 2013: rubber = False
+    else: rubber = bool(re.search(r"RR|real ?rider|rubber", wheels, re.I))
+    if rubber: return "Borracha (Real Riders)"
+    return "Plástico" if wheels or line == "mainline" else ""
 
 
 def mark_shared(rows):
@@ -52,7 +55,9 @@ def mark_shared(rows):
     return [(*r, int(len(colors.get(r[10], ())) > 1)) for r in rows]
 
 
-assert tire("Gray RR10SPM") == ["Borracha (Real Riders)"] and tire("5SP") == ["Plástico"] and tire("") == []
+assert tire("mainline", "sth", 2025, "5SP") == tire("premium", "normal", 2025, "Gray RR10SPM") == tire("mainline", "th", 2007, "RR5SP") == "Borracha (Real Riders)"
+assert tire("mainline", "normal", 2026, "RR") == tire("mainline", "normal", 2020, "") == tire("premium", "normal", 2020, "5SP") == "Plástico"
+assert tire("premium", "normal", 2020, "") == ""
 _p = [("", "", 0, "", "", c, "", "", 0, 0, i) for c, i in (("White", "a"), ("ZAMAC", "a"), ("Red", "b"), ("red", "b"), ("Red", None))]
 assert [r[-1] for r in mark_shared(_p)] == [1, 1, 0, 0, 0]
 assert base_type("Plasitc") == ["Plástico"] and base_type("Unpainted Metal") == ["Metal"] and base_type("Black") == []
@@ -104,10 +109,17 @@ def details(db):
     v = {}
     for uid, *values in db.execute("""select r.uid,v.base_type,v.wheel_type,v.country from variations v
             join releases r on r.id=v.release_id order by r.uid,v.ordinal"""):
-        row = v.setdefault(uid, [[], [], [], []])
-        for found, clean, raw in zip(row, (base_type, wheel, country, tire), (*values, values[1])):
+        row = v.setdefault(uid, [[], [], []])
+        for found, clean, raw in zip(row, (base_type, wheel, country), values):
             found += [x for x in clean(raw or "") if x not in found]
-    return {"c": c, "v": {uid: [" / ".join(x) for x in row] for uid, row in v.items() if any(row)}}
+    wheels = {}
+    for uid, w in db.execute("select r.uid,v.wheel_type from variations v join releases r on r.id=v.release_id"):
+        wheels[uid] = wheels.get(uid, "") + " " + (w or "").strip()
+    v = {uid: [" / ".join(x) for x in row] + [""] for uid, row in v.items()}
+    for uid, line, kind, year in db.execute("select uid,line,release_type,year from releases"):
+        t = tire(line, kind, year, wheels.get(uid, "").strip())
+        if t: v.setdefault(uid, ["", "", "", ""])[3] = t
+    return {"c": c, "v": {uid: row for uid, row in v.items() if any(row)}}
 
 
 def save(name, data):
