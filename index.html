@@ -278,7 +278,8 @@ function setCatalog(rows){for(const r of rows)byId.set(docId(r[0]),r);cat=[...by
 const qty=r=>own.get(docId(r[0]))?.units.length||0;
 const info=r=>[r[F.year],LINES[r[F.line]],r[F.series]&&r[F.series]+(r[F.sno]?' '+r[F.sno]:''),r[F.color],r[F.toy]].filter(Boolean).join(', ');
 const badge=r=>({th:'Treasure Hunt',sth:'Super Treasure Hunt',chase:'Chase'})[r[F.type]];
-const wiki=(p,w)=>'https://static.wikia.nocookie.net/hotwheels/images/'+p+'/revision/latest/scale-to-width-down/'+w;
+const from164=r=>String(r[F.img]||'').startsWith('https://164custom.com/');
+const wiki=(p,w)=>p.startsWith('https://164custom.com/')?p:'https://static.wikia.nocookie.net/hotwheels/images/'+p+'/revision/latest/scale-to-width-down/'+w;
 const pic=(r,w,cls)=>{const u=photos.get(docId(r[0]))||(r[F.img]&&wiki(r[F.img],w));return u?`<img ${cls?`class="${cls}"`:''} src="${esc(u)}" alt="" loading="${cls?'eager':'lazy'}" referrerpolicy="no-referrer" onerror="this.remove()">`:''};
 const first=r=>r[F.isNew]?'<span class="first" role="img" aria-label="Primeira edição deste molde" title="Primeira edição deste molde">#1</span>':'';
 const thumbBox=(r,img)=>{const src=img??pic(r,320);return `<span class="th">${src}${first(r)}${r[F.shared]&&src.includes('static.wikia')?'<span class="illus" title="A wiki usa esta foto em versões de cores diferentes">Foto ilustrativa</span>':''}</span>`};
@@ -409,7 +410,7 @@ function listView(){
   $('#view').innerHTML=(tab==='gar'?`<h2>Sua garagem</h2><p class="mut">Total pago (onde informado): <b>${brl(paid)}</b></p>`:'<h2 class="sr">Catálogo</h2>')+
   shell()+
   (tab==='cat'?`<h2>Catálogo</h2><p class="mut">Versão ${esc(version)}. Atualiza sozinho toda semana.</p>${role==='admin'?'<div class="row"><button data-act="update">Atualizar catálogo</button></div>':''}
-  <p class="mut">Dados e imagens: <a href="https://hotwheels.fandom.com" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA; imagens dos respectivos autores), via SuatGulen/hw-catalog. Sem vínculo com a Mattel.</p>`:
+  <p class="mut">Dados e imagens: <a href="https://hotwheels.fandom.com" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA; imagens dos respectivos autores), Algumas fotos: <a href="https://164custom.com" target="_blank" rel="noopener">164custom.com</a>, com autorização. Dados via SuatGulen/hw-catalog. Sem vínculo com a Mattel.</p>`:
   dataTools());
   results()}
 
@@ -482,7 +483,7 @@ function csv(){const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;retu
   download('hotwheels.csv','\ufeff'+rows.map(l=>l.map(cell).join(';')).join('\n'),'text/csv')}
 function carView(key){const r=byId.get(key),u_=units(key);
   const rows=[['Ano',r[F.year]],['Categoria',LINES[r[F.line]]],['Série',r[F.series]],['Nº na série',r[F.sno]],['Nº no ano',r[F.col]],['Cor',r[F.color]],['Código',r[F.toy]],['Designer',r[F.designer]],['Raridade',badge(r)]].filter(x=>x[1]);
-  $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="carcols"><div class="media"><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}</div><div class="info"><h2>${esc(r[F.name])} ${first(r)}</h2>
+  $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="carcols"><div class="media"><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}${from164(r)&&!photos.has(key)?'<p class="mut note">Foto: <a href="https://164custom.com" target="_blank" rel="noopener">164custom.com</a></p>':''}</div><div class="info"><h2>${esc(r[F.name])} ${first(r)}</h2>
   <button id="buyjump" class="buy" data-act="tooffers" hidden></button>
   <div class="actions"><button class="pri" data-act="add">${icon('add')}${u_.length?'Adicionar outra':'Adicionar à coleção'}</button><button data-act="wish" aria-pressed="${wish.has(key)}">${icon('heart')}${wish.has(key)?'Nos desejos':'Lista de desejos'}</button><button data-act="share">${icon('share')}Compartilhar</button></div>
   ${u_.length?`<div class="owned"><p class="has"><b>${u_.length===1?'Você tem 1 na garagem':`Você tem ${u_.length} na garagem`}</b></p>`+u_.map((u,i)=>`<div class="unit"><label>Pago (R$)<input inputmode="decimal" data-paid="${i}" placeholder="opcional" value="${u.p==null?'':String(u.p).replace('.',',')}"></label><button data-s="sell" data-i="${i}">${u.l?'Ver anúncio':'Anunciar'}</button><button data-sell="${i}">Marcar como vendida</button><button data-del="${i}" aria-label="Remover unidade ${i+1} da garagem" title="Remover">${icon('trash')}</button></div>`).join('')+'</div>':''}

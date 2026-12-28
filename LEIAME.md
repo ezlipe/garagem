@@ -30,6 +30,7 @@ Coleção, valores pagos e vendas ficam na sua conta, visíveis só para você. 
 
 ## Créditos
 Dados e imagens: Hot Wheels Wiki (CC BY-SA; imagens dos respectivos autores), via github.com/SuatGulen/hw-catalog.
+Fotos de mainline que faltam na wiki: 164custom.com, com autorização do site.
 
 ## Níveis de usuário
 
@@ -63,4 +64,4 @@ O `build.py` também gera `details.json` (primeira versão do molde, descrição
 ## Limites dos dados do catálogo
 - **Foto ilustrativa:** quando a wiki usa a mesma imagem em versões de cores diferentes, o site avisa. Confira a cor na ficha.
 - **Pneu:** a fonte não informa. Regra em `tire()` (build.py): mainline de 2013 em diante é plástico, menos o STH; nos outros casos, código de roda RR é borracha.
-- **Lote (A–Q):** vem das listas do 164custom (`build.py`, cache `lotes.json`). Só mainline, e só os anos que o site publica.
+- **Lote (A–Q):** vem das listas do 164custom (`build.py`, cache `lotes-fotos.json`). Só mainline, e só os anos que o site publica.

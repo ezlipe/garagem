@@ -23,7 +23,7 @@ jobs:
         with:
           path: |
             traducoes.json
-            lotes.json
+            lotes-fotos.json
           key: traducoes-${{ github.run_id }}
           restore-keys: traducoes-
       - uses: actions/setup-python@v5

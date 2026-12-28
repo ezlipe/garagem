@@ -5,7 +5,7 @@ BASE = "https://github.com/SuatGulen/hw-catalog/releases/latest/download/"
 MODEL = "https://argos-net.com/v1/translate-en_pb-1_9.argosmodel"  # inglês -> português do Brasil
 CACHE = pathlib.Path("traducoes.json")
 LOTS_URL = "https://164custom.com/hot-wheels/case-{}/{}.html"  # lista do que vem em cada caixa da mainline
-LOTS_CACHE = pathlib.Path("lotes.json")
+LOTS_CACHE = pathlib.Path("lotes-fotos.json")  # {ano: {letra: {código: foto ou ""}}}
 LETTERS = "ABCDEFGHJKLMNPQ"  # a Mattel não usa I nem O
 SQL = """select r.uid,r.name,r.year,
  case when s.name like 'Mattel Brick Shop%' or r.name like '%Mattel Brick Shop%' then 'brick' else r.line end,
@@ -97,27 +97,35 @@ def translate(texts):
 
 
 class Cells(html.parser.HTMLParser):
-    """Junta os códigos de produto que aparecem em células de tabela."""
+    """Lê as tabelas de lote: {código do produto: miniatura da foto, ou "" se não houver}."""
     def __init__(self):
-        super().__init__(); self.codes, self.cell = set(), None
+        super().__init__(); self.codes, self.cell, self.photo, self.code = {}, None, "", None
 
     def handle_starttag(self, tag, attrs):
-        if tag == "td": self.cell = ""
+        if tag == "tr": self.photo, self.code = "", None
+        elif tag == "td": self.cell = ""
+        elif tag == "img":
+            src = dict(attrs).get("src") or ""
+            if re.fullmatch(r"https://164custom\.com/images/HW/\d+/th\.jpg", src): self.photo = src
 
     def handle_endtag(self, tag):
         if tag == "td" and self.cell is not None:
-            if re.fullmatch(r"[A-Z]{3}\d{2}", self.cell.strip()): self.codes.add(self.cell.strip())
+            if re.fullmatch(r"[A-Z]{3}\d{2}", self.cell.strip()): self.code = self.cell.strip()
             self.cell = None
+        elif tag == "tr" and self.code:
+            self.codes[self.code] = self.codes.get(self.code) or self.photo
 
     def handle_data(self, data):
         if self.cell is not None: self.cell += data
 
 
 def codes(page):
-    p = Cells(); p.feed(page); return sorted(p.codes)
+    p = Cells(); p.feed(page); return p.codes
 
 
-assert codes("<table><tr><td><a href=x>JJZ05</a></td><td> 89 </td><td>ZAMAC</td></tr></table><p>JJK95</p>") == ["JJZ05"]
+_t = "https://164custom.com/images/HW/9/th.jpg"
+assert codes(f'<tr><td><img src="{_t}"></td><td><a href=x>JJZ05</a></td><td>89</td></tr><p>JJK95</p>') == {"JJZ05": _t}
+assert codes('<tr><td><img src="https://164custom.com/images/images-coming-soon-200.png"></td><td>JJZ06</td></tr>') == {"JJZ06": ""}
 
 
 def lots(today):
@@ -136,12 +144,23 @@ def lots(today):
                 page = codes(get(url, 30).decode("utf-8", "replace"))
             except urllib.error.HTTPError as e:
                 if e.code != 404: raise
-                page = []
+                page = {}
             if page: found[letter] = page
             elif letter == "B" and not found: break  # ano sem listas
         done[str(year)] = found
     LOTS_CACHE.write_text(json.dumps(done))
     return done
+
+
+def add_photos(rows, by_year):
+    """Mainline sem foto na wiki usa a do 164custom (autorizada pelo site, com crédito), pelo ano e código."""
+    photos = {(int(y), c): u for y, cases in by_year.items() for found in cases.values() for c, u in found.items() if u}
+    return [(*r[:10], photos.get((r[2], r[6])), *r[11:]) if r[3] == "mainline" and not r[10] and (r[2], r[6]) in photos else r
+            for r in rows]
+
+
+_r = [("", "", 2026, "mainline", "", "", c, "", 0, 0, i) for c, i in (("JJZ05", None), ("JJZ05", "a/b.jpg"), ("JJZ06", None))]
+assert [r[10] for r in add_photos(_r, {"2026": {"A": {"JJZ05": "u", "JJZ06": ""}}})] == ["u", "a/b.jpg", None]
 
 
 def add_lots(rows, by_year):
@@ -203,7 +222,8 @@ try:
 except Exception as e:  # sem as listas o site publica assim mesmo, com o que houver no cache
     print(f"::warning title=Lotes falharam::{type(e).__name__}: {e}")
     by_year = json.loads(LOTS_CACHE.read_text()) if LOTS_CACHE.exists() else {}
-rows = add_lots(rows, by_year)
+rows = add_photos(add_lots(rows, by_year), by_year)
+print(f"::notice title=Fotos do 164custom::{sum(str(r[10] or '').startswith('https://164custom.com/') for r in rows)} lançamentos sem foto na wiki receberam foto")
 for year, cases in sorted(by_year.items()):
     mine = [r for r in rows if r[2] == int(year) and r[-1]]
     listed = {c for found in cases.values() for c in found}
