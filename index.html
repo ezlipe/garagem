@@ -64,7 +64,8 @@ a.open:hover .th,button.open:hover .th{border-color:var(--mut)}
 .pager{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin:20px 0;border-top:1px solid var(--line);padding-top:12px}.pager:empty{display:none}.pager p{margin:0;color:var(--mut);font-size:.85rem}.pager>div{display:flex;gap:2px;flex:1 1 300px;justify-content:flex-end;min-width:0}.pager button{flex:1 1 0;max-width:52px;min-width:0;padding:0;border-color:transparent;background:none;font-variant-numeric:tabular-nums}.pager>div span{align-self:center;color:var(--mut)}.pager button[aria-current]{background:var(--fg);color:#fff}.pager button:disabled{opacity:.3;cursor:default}
 .pager.float{position:fixed;left:auto;right:12px;flex-wrap:nowrap;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:6;margin:0;gap:0;background:var(--fg);color:#fff;border:0;border-radius:12px;padding:2px;box-shadow:0 6px 20px rgba(20,20,35,.25)}.pager.float button{flex:none;width:40px;color:#fff;font-size:1.3rem}.pager.float label{display:flex;align-items:center;gap:6px;font-size:.85rem;font-variant-numeric:tabular-nums}.pager.float input{width:4.5ch;min-height:36px;padding:0;text-align:center;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;appearance:textfield;font-size:1rem}.pager.float input::-webkit-inner-spin-button{display:none}
 @media(max-width:899px){body:has(#filters.open) .pager.float{display:none}}
-.swatches{display:grid;grid-template-columns:repeat(auto-fill,40px);justify-content:space-between;grid-column:1/-1}.swatches button{width:40px;height:40px;min-height:0;padding:0;border:2px solid transparent;border-radius:50%;background:none;display:grid;place-items:center}.swatches i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}.swatches button[aria-pressed=true]{border-color:var(--brand)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;grid-column:1/-1}.swatches button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;font-size:.85rem;text-align:left}.swatches i{flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}.swatches button[aria-pressed=true]{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand);font-weight:800}
+.combo{position:relative}.combo ul{position:absolute;left:0;right:0;top:100%;z-index:8;list-style:none;margin:4px 0 0;padding:4px;max-height:232px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 8px 24px rgba(20,20,35,.14)}.combo li{padding:10px;border-radius:6px;cursor:pointer;min-height:24px}.combo li[aria-selected=true],.combo li:hover{background:var(--well)}.combo input{width:100%;box-sizing:border-box}
 .lotbox{margin:8px 0 12px;padding:10px 14px;background:var(--well);border-radius:12px}.lotbox dt{font-weight:800;color:var(--fg)}.lotbtn{min-height:32px;padding:0 10px;margin-right:4px}
 .seller{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}.seller>div{flex:1;min-width:140px}.seller b{display:block}.seller .price{padding:0}
 #cartlink{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--fg)}#cartlink .ic{width:26px;height:26px}
@@ -181,8 +182,10 @@ nav a[data-tab=scan] .ic{box-sizing:content-box;width:26px;height:26px;padding:1
 <script>
 const F={id:0,name:1,year:2,line:3,type:4,color:5,toy:6,series:7,sno:8,col:9,img:10,cast:11,designer:12,isNew:13,shared:14,lot:15};
 const LINES={mainline:'Mainline',premium:'Premium',car_culture:'Car Culture',pop_culture:'Pop Culture',character:'Character Cars',brick:'Brick Shop',rlc:'RLC',multipack:'Packs',monster:'Monster Trucks',scale:'Outras escalas',hauler:'Caminhões',exclusive:'Exclusivos',convention:'Convenções',color_change:'Color Shifters',mystery:'Mystery Models',promo:'Promocionais',id:'Hot Wheels id',other:'Outros'};
-const COLORS={vermelho:'red',azul:'blue',verde:'green',amarelo:'yellow',laranja:'orange',roxo:'purple',rosa:'pink',preto:'black',branco:'white',cinza:'gray',prata:'silver',dourado:'gold',marrom:'brown'};
-const CSS={red:'#d3261c',blue:'#1c55c9',green:'#1f9150',yellow:'#f5cc12',orange:'#f57412',purple:'#7a3fbf',pink:'#ea5b9d',black:'#15161a',white:'#fff',gray:'#8a909b',grey:'#8a909b',silver:'#c3c8d0',gold:'#c9a227',brown:'#7b4b24'};
+const COLORS={vermelho:'red',azul:'blue',turquesa:'turquoise',verde:'green',amarelo:'yellow',laranja:'orange',marrom:'brown',bege:'beige',roxo:'purple',rosa:'pink',preto:'black',branco:'white',cinza:'gray',prata:'silver',dourado:'gold',cromado:'chrome',zamac:'zamac'};
+const CSS={red:'#d3261c',blue:'#1c55c9',turquoise:'#159fa6',green:'#1f9150',yellow:'#f5cc12',orange:'#f57412',brown:'#7b4b24',beige:'#d9c29c',purple:'#7a3fbf',pink:'#ea5b9d',black:'#15161a',white:'#fff',gray:'#8a909b',silver:'#c3c8d0',gold:'#c9a227',chrome:'linear-gradient(135deg,#fff,#8d96a3 45%,#fff 60%,#6f7884)',zamac:'linear-gradient(135deg,#b9bcc0,#83878d)'};
+const TONES={red:'red|maroon|burgundy|crimson|oxblood|rosso',blue:'blu|navy|cerulean|indigo',turquoise:'turquoise|teal|aqua|cyan|seafoam|antifreeze',green:'green|olive|lime|verde|sublime',yellow:'yellow|giallo|mustard',orange:'orange|arancio|tangerine',brown:'brown|copper|bronze|root beer',beige:'tan\\b|beige|cream|ivory|khaki|sand\\b|champagne',purple:'purple|violet|viola|plum|lavender',pink:'pink|magenta',black:'black|nero',white:'white|bianco',gray:'gr[ae]y|grigio|charcoal|anthracite|slate',silver:'silver|argento',gold:'gold|oro\\b',chrome:'chrome',zamac:'zamac|unpainted'};
+const TONE_RE=Object.entries(TONES).map(([k,v])=>[k,new RegExp('\\b(?:'+v+')')]);
 const $=s=>document.querySelector(s);
 // cores da wiki em português; o que não der para traduzir por partes fica como veio
 const NOUN={red:'vermelho',black:'preto',white:'branco',yellow:'amarelo',blue:'azul',orange:'laranja',green:'verde',silver:'prata',purple:'roxo',gold:'dourado',gray:'cinza',grey:'cinza',pink:'rosa',brown:'marrom',turquoise:'turquesa',tan:'bege',teal:'azul-petróleo',maroon:'bordô',burgundy:'vinho',copper:'cobre',bronze:'bronze',aqua:'água-marinha',magenta:'magenta',olive:'verde-oliva',cream:'creme',beige:'bege',ivory:'marfim',lavender:'lavanda',plum:'ameixa',lime:'verde-limão',cyan:'ciano',violet:'violeta',champagne:'champanhe',mustard:'mostarda',khaki:'cáqui',charcoal:'grafite',indigo:'índigo',chrome:'cromado',zamac:'ZAMAC',clear:'transparente',unpainted:'sem pintura',steel:'aço',mint:'menta','yellow-green':'amarelo-esverdeado','off-white':'branco-gelo'};
@@ -206,7 +209,8 @@ const docId=u=>u.replace(/[^\w.~:@+-]/g,'_');
 const brl=n=>n==null?'—':n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const money=v=>{v=String(v).trim().replace(/[^\d.,]/g,'');if(!v)return null;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');const n=Number(v);return isFinite(n)?n:null};
 const day=d=>new Date(d).toLocaleDateString('pt-BR');
-const base=c=>Object.keys(CSS).filter(k=>norm(c).includes(k));
+const base=c=>{const t=norm(c);return TONE_RE.filter(([,re])=>re.test(t)).map(([k])=>k)};
+console.assert(base('Metalflake Teal')+''==='turquoise'&&base('Tan')+''==='beige'&&base('Weathered Grey')+''==='gray'&&base('Burgundy & black')+''==='red,black'&&base('Titanium')+''==='');
 let cat=[],byId=new Map(),own=new Map(),sales=[],photos=new Map(),wish=new Set(),lastPhoto=null,version='',tab='cat',page=1,store=false,found=null;
 const flt={q:'',own:'',line:'',year:'',color:'',series:'',designer:'',type:'',lot:''};
 const TYPED=['series','designer'];const PER=[10,25,50,100,250];let perPage=50;let sort='',asks=null,det=null;
@@ -302,10 +306,10 @@ const inLot=(r,v)=>{const [y,l]=v.split(' ');return r[F.year]==y&&(r[F.lot]||'')
 const lotNames=()=>[...new Set(cat.flatMap(r=>r[F.lot]?[...r[F.lot]].map(l=>r[F.year]+' '+l):[]))].sort((a,b)=>b.slice(0,4)-a.slice(0,4)||a.localeCompare(b));
 function lotBox(l){const list=k=>l.filter(r=>r[F.type]===k).map(r=>`<a data-link href="${esc(docId(r[0]))}">${esc(r[F.name])}</a>`).join(', ')||'não informado';
   return `<dl class="lotbox"><dt>STH</dt><dd>${list('sth')}</dd><dt>TH</dt><dd>${list('th')}</dd></dl>`}
-function match(){const words=norm(flt.q).split(/\s+/).filter(Boolean).map(w=>COLORS[w]||w);
+function match(){const words=norm(flt.q).split(/\s+/).filter(Boolean).map(w=>[w,COLORS[w]||w]);
   return cat.filter(r=>{const n=qty(r);
     if((tab==='gar'||flt.own==='y')&&!n)return false;if(tab==='cat'&&flt.own==='n'&&n)return false;if(flt.own==='d'&&n<2)return false;if(flt.own==='w'&&!wish.has(docId(r[0])))return false;
-    return (!flt.line||r[F.line]===flt.line)&&(!flt.year||r[F.year]==flt.year)&&(!flt.lot||inLot(r,flt.lot))&&(!flt.color||base(r[F.color]).includes(flt.color))&&(!flt.series||norm(r[F.series]).includes(norm(flt.series)))&&(!flt.designer||norm(r[F.designer]).includes(norm(flt.designer)))&&(!flt.type||r[F.type]===flt.type)&&words.every(w=>r.s.includes(w))})}
+    return (!flt.line||r[F.line]===flt.line)&&(!flt.year||r[F.year]==flt.year)&&(!flt.lot||inLot(r,flt.lot))&&(!flt.color||base(r[F.color]).includes(flt.color))&&(!flt.series||norm(r[F.series]).includes(norm(flt.series)))&&(!flt.designer||norm(r[F.designer]).includes(norm(flt.designer)))&&(!flt.type||r[F.type]===flt.type)&&words.every(w=>w.some(x=>r.s.includes(x)))})}
 const opts=(list,sel,all)=>`<option value="">${all}</option>`+list.map(([v,t])=>`<option value="${esc(v)}" ${v==sel?'selected':''}>${esc(t)}</option>`).join('');
 const uniq=i=>[...new Set(cat.filter(r=>(!flt.line||r[F.line]===flt.line)&&(!flt.year||r[F.year]==flt.year)).map(r=>r[i]).filter(Boolean))];
 function results(){const byPrice=sort.startsWith('price');if(byPrice&&!asks){$('#list').innerHTML='<p>Carregando preços…</p>';loadAsks().then(()=>$('#list')&&results());return}
@@ -320,6 +324,27 @@ const FILTERS={line:v=>LINES[v],year:v=>v,color:v=>Object.keys(COLORS).find(k=>C
 function chips(){if(!$('#chips'))return;const on=Object.keys(FILTERS).filter(k=>flt[k]);$('#nf').textContent=on.length||'';
   $('#chips').innerHTML=on.map(k=>`<button data-unfilter="${k}" aria-label="Tirar o filtro ${esc(FILTERS[k](flt[k]))}">${esc(FILTERS[k](flt[k]))}<span aria-hidden="true">×</span></button>`).join('')+(on.length>1?'<button class="quiet" data-act="clearf">Limpar tudo</button>':'')}
 const dataTools=()=>`<h3>Seus dados</h3><p class="mut">Ficam na sua conta e funcionam em qualquer aparelho.</p><div class="row"><button data-act="backup">Baixar backup</button><label class="btn">Restaurar backup<input type="file" id="restore" accept=".json" hidden></label><button data-act="csv">Exportar planilha</button></div>`;
+const combo=(f,hint,label)=>`<div class="combo"><input data-f="${f}" role="combobox" aria-expanded="false" aria-controls="cb-${f}" aria-autocomplete="list" autocomplete="off" autocapitalize="none" placeholder="${hint}" aria-label="${label}" value="${esc(flt[f])}"><ul id="cb-${f}" role="listbox" aria-label="${label}" hidden></ul></div>`;
+const choices={series:()=>uniq(F.series).sort(),designer:()=>[...new Set(cat.map(r=>r[F.designer]).filter(d=>d&&!/[(?]|unknown| and /i.test(d)))].sort()};
+let comboAll=[];
+const comboShow=(input,open)=>{const ul=input.nextElementSibling,q=norm(input.value);
+  const l=open?comboAll.filter(v=>norm(v).includes(q)).slice(0,60):[];
+  ul.innerHTML=l.map((v,i)=>`<li role="option" id="${ul.id}-${i}" aria-selected="false">${esc(v)}</li>`).join('');
+  ul.hidden=!l.length;input.setAttribute('aria-expanded',!!l.length);input.removeAttribute('aria-activedescendant')};
+function comboPick(input,value){input.value=value;flt[input.dataset.f]=value;page=1;comboShow(input,false);results()}
+document.addEventListener('focusin',e=>{if(!e.target.matches('.combo input'))return;comboAll=choices[e.target.dataset.f]();comboShow(e.target,true);
+  if(matchMedia('(max-width:899px)').matches)e.target.scrollIntoView({block:'start'})});
+document.addEventListener('input',e=>{if(e.target.matches('.combo input'))comboShow(e.target,true)});
+document.addEventListener('focusout',e=>{if(e.target.matches('.combo input'))comboShow(e.target,false)});
+document.addEventListener('mousedown',e=>{if(e.target.closest('.combo ul'))e.preventDefault()}); // o campo não perde o foco
+document.addEventListener('click',e=>{const li=e.target.closest('.combo li');if(!li)return;const input=li.closest('.combo').querySelector('input');comboPick(input,li.textContent);input.blur()});
+document.addEventListener('keydown',e=>{if(!e.target.matches('.combo input'))return;const input=e.target,items=[...input.nextElementSibling.children];
+  const at=items.findIndex(x=>x.getAttribute('aria-selected')==='true');
+  if(e.key==='Escape')comboShow(input,false);
+  else if(e.key==='Enter'){e.preventDefault();if(at>=0)comboPick(input,items[at].textContent);input.blur()}
+  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&items.length){e.preventDefault();const n=(at+(e.key==='ArrowDown'?1:at<0?0:-1)+items.length)%items.length;
+    items.forEach((x,i)=>x.setAttribute('aria-selected',i===n));input.setAttribute('aria-activedescendant',items[n].id);items[n].scrollIntoView({block:'nearest'})}});
+
 function listView(){
   if(tab==='gar'&&fs&&authReady&&!user){$('#view').innerHTML=empty('Sua garagem fica na sua conta','Entre para guardar suas miniaturas e ver a coleção em qualquer aparelho.','<button class="pri" data-s="login">Entrar com o Google</button>');return}
   if(tab==='gar'&&user&&!own.size){$('#view').innerHTML=empty('Sua garagem está vazia','Fotografe o verso de uma cartela ou procure a miniatura no catálogo.',`<a class="btn pri" data-link href="escanear">${icon('camera')}Escanear cartela</a><a class="btn" data-link href="./">Ver catálogo</a>`)+dataTools();return}
@@ -332,10 +357,10 @@ function listView(){
   <select data-f="year" aria-label="Ano">${opts([...new Set(cat.map(r=>r[F.year]).filter(Boolean))].map(y=>[y,y]),flt.year,'Ano')}</select>
   <select data-f="lot" aria-label="Lote da mainline" ${lotNames().length?'':'hidden'}>${opts(lotNames().map(v=>[v,v]),flt.lot,'Lote')}</select>
   <select data-f="type" aria-label="Raridade">${opts([['th','TH'],['sth','STH'],['chase','Chase']],flt.type,'Raridade')}</select>
-  <input data-f="series" list="series" placeholder="Série" aria-label="Série" value="${esc(flt.series)}"><datalist id="series">${uniq(F.series).sort().map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
-  <input data-f="designer" list="designers" placeholder="Designer" aria-label="Designer do molde" value="${esc(flt.designer)}"><datalist id="designers">${[...new Set(cat.map(r=>r[F.designer]).filter(d=>d&&!/[(?]|unknown| and /i.test(d)))].sort().map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+  ${combo('series','Série','Série')}
+  ${combo('designer','Designer','Designer do molde')}
   <select data-f="own" aria-label="Coleção">${opts(own_,flt.own,tab==='gar'?'Garagem':'Coleção')}</select>
-  <div class="swatches" role="group" aria-label="Cor">${Object.entries(COLORS).map(([p,e])=>`<button data-color="${e}" aria-pressed="${flt.color===e}" aria-label="${p}" title="${p}"><i style="background:${CSS[e]}"></i></button>`).join('')}</div></div></aside>
+  <div class="swatches" role="group" aria-label="Cor">${Object.entries(COLORS).map(([p,e])=>`<button data-color="${e}" aria-pressed="${flt.color===e}"><i style="background:${CSS[e]}"></i>${p==='zamac'?'ZAMAC':p[0].toUpperCase()+p.slice(1)}</button>`).join('')}</div></div></aside>
   <section><div class="bar"><p class="mut" id="count" role="status"></p>${viewToggle()}</div><div id="lotinfo"></div><div id="list" class="cards"></div><div id="pager" class="pager" role="navigation" aria-label="Páginas"></div></section></div>`+
   (tab==='cat'?`<h2>Catálogo</h2><p class="mut">Versão ${esc(version)}. Atualiza sozinho toda semana.</p>${role==='admin'?'<div class="row"><button data-act="update">Atualizar catálogo</button></div>':''}
   <p class="mut">Dados e imagens: <a href="https://hotwheels.fandom.com" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA; imagens dos respectivos autores), via SuatGulen/hw-catalog. Sem vínculo com a Mattel.</p>`:
