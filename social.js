@@ -288,7 +288,7 @@ async function offers(key) {
     offerData = { list: l.map(a => ({ ...a, price: Number(a.price) })), who, cond: '', sort: 'low' };
     if (!l.length) { $('#offers').innerHTML = '<p class="mut">Ninguém está vendendo este carrinho agora.</p>'; return; }
     const v = offerData.list.map(a => a.price);
-    $('#buyjump').textContent = `${plural(v.length, 'anúncio', 'anúncios')} a partir de ${brl(Math.min(...v))}`;
+    $('#buyjump').innerHTML = `<span><small>A partir de</small><b>${brl(Math.min(...v))}</b></span><em>Ver ${plural(v.length, 'oferta', 'ofertas')}</em>`;
     $('#buyjump').hidden = false;
     $('#offers').innerHTML = `<div class="stats"><p><b>${brl(Math.min(...v))}</b>menor preço</p><p><b>${brl(v.reduce((a, b) => a + b, 0) / v.length)}</b>preço médio</p><p><b>${brl(Math.max(...v))}</b>maior preço</p></div>
       <div class="row"><select id="ofcond" aria-label="Estado">${opts(CONDS.map(c => [c, c]), '', 'Qualquer estado')}</select><select id="ofsort" aria-label="Ordem"><option value="low">Menor preço</option><option value="high">Maior preço</option><option value="new">Mais recentes</option></select></div><div id="ofrows"></div>`;

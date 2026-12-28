@@ -63,4 +63,4 @@ O `build.py` também gera `details.json` (primeira versão do molde, descrição
 ## Limites dos dados do catálogo
 - **Foto ilustrativa:** quando a wiki usa a mesma imagem em versões de cores diferentes, o site avisa. Confira a cor na ficha.
 - **Pneu:** a fonte não informa. Regra em `tire()` (build.py): mainline de 2013 em diante é plástico, menos o STH; nos outros casos, código de roda RR é borracha.
-- **Lote (A–Q):** a fonte não informa.
+- **Lote (A–Q):** vem das listas do 164custom (`build.py`, cache `lotes.json`). Só mainline, e só os anos que o site publica.

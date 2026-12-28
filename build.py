@@ -1,9 +1,12 @@
 """Baixa o catálogo semanal e gera catalog.json e details.json. Roda no GitHub Actions."""
-import gzip, hashlib, json, pathlib, re, sqlite3, tempfile, urllib.request, zipfile
+import datetime, gzip, hashlib, html.parser, json, pathlib, re, sqlite3, tempfile, time, urllib.error, urllib.request, urllib.robotparser, zipfile
 
 BASE = "https://github.com/SuatGulen/hw-catalog/releases/latest/download/"
 MODEL = "https://argos-net.com/v1/translate-en_pb-1_9.argosmodel"  # inglês -> português do Brasil
 CACHE = pathlib.Path("traducoes.json")
+LOTS_URL = "https://164custom.com/hot-wheels/case-{}/{}.html"  # lista do que vem em cada caixa da mainline
+LOTS_CACHE = pathlib.Path("lotes.json")
+LETTERS = "ABCDEFGHJKLMNPQ"  # a Mattel não usa I nem O
 SQL = """select r.uid,r.name,r.year,
  case when s.name like 'Mattel Brick Shop%' or r.name like '%Mattel Brick Shop%' then 'brick' else r.line end,
  r.release_type,r.color,r.toy_no,s.name,r.series_no,r.col_no,i.path,r.casting_id,k.designer,r.is_new_model
@@ -93,6 +96,67 @@ def translate(texts):
     return done
 
 
+class Cells(html.parser.HTMLParser):
+    """Junta os códigos de produto que aparecem em células de tabela."""
+    def __init__(self):
+        super().__init__(); self.codes, self.cell = set(), None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "td": self.cell = ""
+
+    def handle_endtag(self, tag):
+        if tag == "td" and self.cell is not None:
+            if re.fullmatch(r"[A-Z]{3}\d{2}", self.cell.strip()): self.codes.add(self.cell.strip())
+            self.cell = None
+
+    def handle_data(self, data):
+        if self.cell is not None: self.cell += data
+
+
+def codes(page):
+    p = Cells(); p.feed(page); return sorted(p.codes)
+
+
+assert codes("<table><tr><td><a href=x>JJZ05</a></td><td> 89 </td><td>ZAMAC</td></tr></table><p>JJK95</p>") == ["JJZ05"]
+
+
+def lots(today):
+    """{ano: {letra: [códigos]}}. Anos antigos não mudam e ficam no cache."""
+    done = json.loads(LOTS_CACHE.read_text()) if LOTS_CACHE.exists() else {}
+    robots = urllib.robotparser.RobotFileParser()
+    robots.parse(get("https://164custom.com/robots.txt").decode("utf-8", "replace").splitlines())
+    for year in range(2018, today.year + 2):
+        if year < today.year - 1 and str(year) in done: continue
+        found = dict(done.get(str(year), {}))
+        for letter in LETTERS:
+            url = LOTS_URL.format(letter.lower(), year)
+            if not robots.can_fetch("garagem-build", url): raise PermissionError("robots.txt não permite " + url)
+            time.sleep(.3)
+            try:
+                page = codes(get(url).decode("utf-8", "replace"))
+            except urllib.error.HTTPError as e:
+                if e.code != 404: raise
+                page = []
+            if page: found[letter] = page
+            elif letter == "B" and not found: break  # ano sem listas
+        done[str(year)] = found
+    LOTS_CACHE.write_text(json.dumps(done))
+    return done
+
+
+def add_lots(rows, by_year):
+    """Acrescenta as letras dos lotes (ex.: "HJ") aos lançamentos mainline daquele ano."""
+    letters = {}
+    for year, cases in by_year.items():
+        for letter, found in sorted(cases.items()):
+            for code in found: letters[int(year), code] = letters.get((int(year), code), "") + letter
+    return [(*r, letters.get((r[2], r[6]), "") if r[3] == "mainline" else "") for r in rows]
+
+
+assert [r[-1] for r in add_lots([("", "", 2026, "mainline", "", "", "JJZ05"), ("", "", 2025, "mainline", "", "", "JJZ05")],
+                                {"2026": {"J": ["JJZ05"], "H": ["JJZ05"]}})] == ["HJ", ""]
+
+
 def details(db):
     debut = {}  # primeira versão do molde: o código de estreia; sem ele, a marcada como "new model"
     for cid, uid in db.execute("""select r.casting_id,r.uid from releases r join castings k on k.id=r.casting_id
@@ -134,6 +198,17 @@ with tempfile.NamedTemporaryFile(delete=False) as f:
 db = sqlite3.connect(f.name)
 rows = mark_shared(db.execute(SQL).fetchall())
 assert len(rows) > 40000 and len({r[0] for r in rows}) == len(rows), "catálogo incompleto"
+try:
+    by_year = lots(datetime.date.today())
+except Exception as e:  # sem as listas o site publica assim mesmo, com o que houver no cache
+    print(f"::warning title=Lotes falharam::{type(e).__name__}: {e}")
+    by_year = json.loads(LOTS_CACHE.read_text()) if LOTS_CACHE.exists() else {}
+rows = add_lots(rows, by_year)
+for year, cases in sorted(by_year.items()):
+    mine = [r for r in rows if r[2] == int(year) and r[-1]]
+    listed = {c for found in cases.values() for c in found}
+    print(f"::notice title=Lotes {year}::{len(cases)} lotes, {len(listed)} códigos, {len(mine)} no catálogo, "
+          f"{sum(r[4] == 'th' for r in mine)} TH, {sum(r[4] == 'sth' for r in mine)} STH")
 alias = dict(db.execute("select old_uid,new_uid from release_aliases"))
 save("catalog.json", {"v": manifest["version"], "r": rows, "alias": alias})
 save("details.json", details(db))

@@ -56,13 +56,16 @@ a.open:hover .th,button.open:hover .th{border-color:var(--mut)}
 .th{position:relative}.th .first{position:absolute;left:6px;bottom:6px}
 .tools{display:flex;justify-content:flex-end;gap:8px;margin-left:auto;min-width:0;flex:0 1 auto}.tools select{min-height:40px;padding:6px 4px;min-width:0}.tools .seg,.tools [data-per]{flex:none}.bar{scroll-margin-top:8px}
 .about{max-width:72ch;overflow-wrap:anywhere}
-.carpage{max-width:820px;margin:auto}.carpage .shot{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath fill='%23c4c4cc' d='M8 44V34q0-5 6-6l18-3 14-12q3-2 7-2h22q4 0 7 3l12 11 14 3q5 1 5 7v9h-10a11 11 0 0 0-22 0H41a11 11 0 0 0-22 0z'/%3E%3Ccircle fill='%23c4c4cc' cx='30' cy='45' r='8'/%3E%3Ccircle fill='%23c4c4cc' cx='92' cy='45' r='8'/%3E%3C/svg%3E") center/min(320px,70%) no-repeat;border:1px solid var(--line);border-radius:14px;min-height:240px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.carpage h2{font-size:1.6rem;margin:16px 0 0}.carpage .note{font-size:.85rem;margin:6px 0 0;text-align:center}
+.carpage{max-width:1060px;margin:auto}.carcols{display:grid;gap:16px}.carcols>*{min-width:0}.carpage .shot{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath fill='%23c4c4cc' d='M8 44V34q0-5 6-6l18-3 14-12q3-2 7-2h22q4 0 7 3l12 11 14 3q5 1 5 7v9h-10a11 11 0 0 0-22 0H41a11 11 0 0 0-22 0z'/%3E%3Ccircle fill='%23c4c4cc' cx='30' cy='45' r='8'/%3E%3Ccircle fill='%23c4c4cc' cx='92' cy='45' r='8'/%3E%3C/svg%3E") center/min(320px,70%) no-repeat;border:1px solid var(--line);border-radius:14px;min-height:240px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.carpage h2{font-size:1.6rem;line-height:1.2;margin:0}.carpage .note{font-size:.85rem;margin:6px 0 0;text-align:center}
 #specs{margin:0;gap:8px 16px}
 .aboutbox{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:0 14px}.aboutbox summary{font-weight:800;min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}.aboutbox summary::-webkit-details-marker{display:none}.aboutbox summary::after{content:'+';font-size:1.5rem;font-weight:400;color:var(--brand)}.aboutbox[open] summary::after{content:'−'}
 .th .illus{position:absolute;right:6px;bottom:6px;background:rgba(255,255,255,.92);border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:0 6px;font-size:.68rem;line-height:1.7}[data-view=list] .th .illus{display:none}
-.pager{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;margin:16px 0}.pager:empty{display:none}.pager button{min-width:44px;padding:0 10px}.pager button:disabled{opacity:.35;cursor:default}.pager span{padding:0 6px;font-weight:700;font-variant-numeric:tabular-nums}
-.pager.float{position:fixed;left:0;right:0;width:max-content;margin-inline:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:6;margin-block:0;gap:0;background:var(--card);border:1px solid var(--line);border-radius:30px;padding:2px;box-shadow:0 6px 20px rgba(20,20,35,.2)}.pager.float button{border:0;background:none;min-width:40px;min-height:40px}.pager.float span{font-size:.85rem}
+.pager{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin:20px 0;border-top:1px solid var(--line);padding-top:12px}.pager:empty{display:none}.pager p{margin:0;color:var(--mut);font-size:.85rem}.pager>div{display:flex;gap:2px;flex:1 1 300px;justify-content:flex-end;min-width:0}.pager button{flex:1 1 0;max-width:52px;min-width:0;padding:0;border-color:transparent;background:none;font-variant-numeric:tabular-nums}.pager>div span{align-self:center;color:var(--mut)}.pager button[aria-current]{background:var(--fg);color:#fff}.pager button:disabled{opacity:.3;cursor:default}
+.pager.float{position:fixed;left:auto;right:12px;flex-wrap:nowrap;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:6;margin:0;gap:0;background:var(--fg);color:#fff;border:0;border-radius:12px;padding:2px;box-shadow:0 6px 20px rgba(20,20,35,.25)}.pager.float button{flex:none;width:40px;color:#fff;font-size:1.3rem}.pager.float label{display:flex;align-items:center;gap:6px;font-size:.85rem;font-variant-numeric:tabular-nums}.pager.float input{width:4.5ch;min-height:36px;padding:0;text-align:center;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;appearance:textfield;font-size:1rem}.pager.float input::-webkit-inner-spin-button{display:none}
+@media(max-width:899px){body:has(#filters.open) .pager.float{display:none}}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,40px);justify-content:space-between;grid-column:1/-1}.swatches button{width:40px;height:40px;min-height:0;padding:0;border:2px solid transparent;border-radius:50%;background:none;display:grid;place-items:center}.swatches i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}.swatches button[aria-pressed=true]{border-color:var(--brand)}
+.lotbox{margin:8px 0 12px;padding:10px 14px;background:var(--well);border-radius:12px}.lotbox dt{font-weight:800;color:var(--fg)}.lotbtn{min-height:32px;padding:0 10px;margin-right:4px}
 .seller{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}.seller>div{flex:1;min-width:140px}.seller b{display:block}.seller .price{padding:0}
 #cartlink{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--fg)}#cartlink .ic{width:26px;height:26px}
 #cartcount{position:absolute;top:2px;right:0;background:var(--brand);color:#fff;border-radius:20px;min-width:18px;text-align:center;font-size:.72rem;font-weight:800;line-height:18px}
@@ -120,7 +123,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}dt{color:var(--mut)}
 .empty{text-align:center;max-width:420px;margin:40px auto;padding:0 8px}.empty h2{margin:0 0 6px}.empty p{color:var(--mut);margin:0 0 12px}.empty .row{justify-content:center}.empty .row>*{flex:0 1 auto}
 .skel i,.skel b{display:block;background:var(--well);border-radius:10px}.skel i{aspect-ratio:1}.skel b{height:12px;margin-top:8px}.skel b+b{width:60%}
 .back{padding-left:0;margin-bottom:4px}
-.buy{width:100%;margin-top:12px;border-color:var(--brand);color:var(--brand)}
+.buy{width:100%;margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:12px 16px;border:0;border-radius:12px;background:var(--brand);color:#fff}.buy[hidden]{display:none}.buy small{display:block;font-weight:400;color:#fff}.buy b{font-size:1.6rem;white-space:nowrap}.buy em{font-style:normal;font-weight:800;white-space:nowrap}
 .owned{border:1px solid var(--line);border-radius:12px;padding:4px 12px 8px;margin:8px 0}.owned p{margin:8px 0}
 .unit{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}.unit label{flex:1 1 100px;min-width:0;display:grid;font-size:.8rem;color:var(--mut)}.unit input{width:100%;min-width:0;color:var(--fg);font-size:1rem}
 .offer{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center;padding:14px 0}.offer .sname{min-width:0;overflow-wrap:anywhere}.offer .cnd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;overflow-wrap:anywhere;min-width:0}.offer .tag{margin:0}.obtns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.obtns>small{margin-right:auto}
@@ -145,7 +148,7 @@ nav a[aria-current=page]{border-bottom-color:var(--brand)}
 .hero h2{font-size:1.6rem}.pstats{justify-content:start;grid-template-columns:repeat(4,max-content);gap:44px;font-size:1rem;margin-top:18px}.hero .pstats p{display:flex;gap:6px;align-items:baseline}.hero .pstats b{display:inline}.bio{margin-top:16px;max-width:60ch}.heroacts{max-width:440px}
 #msg{bottom:16px}
 .cart{grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"stores cep" "stores sum";grid-template-rows:auto 1fr;gap:16px 24px;align-items:start}.stores{grid-area:stores}.cepbox{grid-area:cep}.summary{grid-area:sum;position:sticky;top:16px}
-.pager.float{bottom:16px}.big{max-height:460px}#specs{grid-template-columns:auto 1fr auto 1fr;column-gap:20px}.carpage .actions{grid-template-columns:2fr 1fr 1fr}.carpage .actions .pri{grid-column:auto}
+.pager.float{bottom:16px}.big{max-height:460px}.carcols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;align-items:start}.media{position:sticky;top:16px}
 .row>button,.row>.btn{flex:0 1 auto;min-width:150px}
 dialog.wide{width:min(900px,94vw)}
 dialog.wide .box.ad{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
@@ -172,8 +175,8 @@ nav a[data-tab=scan] .ic{box-sizing:content-box;width:26px;height:26px;padding:1
 <script src="config.js"></script>
 <script src="social.js"></script>
 <script>
-const F={id:0,name:1,year:2,line:3,type:4,color:5,toy:6,series:7,sno:8,col:9,img:10,cast:11,designer:12,isNew:13,shared:14};
-const LINES={mainline:'Mainline',premium:'Premium',car_culture:'Car Culture',pop_culture:'Pop Culture',character:'Character Cars',brick:'Brick Shop',rlc:'RLC',multipack:'Packs',monster:'Monster Trucks',scale:'Outras escalas',hauler:'Team Transport e caminhões',exclusive:'Exclusivos de loja',convention:'Convenções',color_change:'Color Shifters',mystery:'Mystery Models',promo:'Promocionais',id:'Hot Wheels id',other:'Outros'};
+const F={id:0,name:1,year:2,line:3,type:4,color:5,toy:6,series:7,sno:8,col:9,img:10,cast:11,designer:12,isNew:13,shared:14,lot:15};
+const LINES={mainline:'Mainline',premium:'Premium',car_culture:'Car Culture',pop_culture:'Pop Culture',character:'Character Cars',brick:'Brick Shop',rlc:'RLC',multipack:'Packs',monster:'Monster Trucks',scale:'Outras escalas',hauler:'Caminhões',exclusive:'Exclusivos',convention:'Convenções',color_change:'Color Shifters',mystery:'Mystery Models',promo:'Promocionais',id:'Hot Wheels id',other:'Outros'};
 const COLORS={vermelho:'red',azul:'blue',verde:'green',amarelo:'yellow',laranja:'orange',roxo:'purple',rosa:'pink',preto:'black',branco:'white',cinza:'gray',prata:'silver',dourado:'gold',marrom:'brown'};
 const CSS={red:'#d3261c',blue:'#1c55c9',green:'#1f9150',yellow:'#f5cc12',orange:'#f57412',purple:'#7a3fbf',pink:'#ea5b9d',black:'#15161a',white:'#fff',gray:'#8a909b',grey:'#8a909b',silver:'#c3c8d0',gold:'#c9a227',brown:'#7b4b24'};
 const $=s=>document.querySelector(s);
@@ -201,7 +204,7 @@ const money=v=>{v=String(v).trim().replace(/[^\d.,]/g,'');if(!v)return null;if(v
 const day=d=>new Date(d).toLocaleDateString('pt-BR');
 const base=c=>Object.keys(CSS).filter(k=>norm(c).includes(k));
 let cat=[],byId=new Map(),own=new Map(),sales=[],photos=new Map(),wish=new Set(),lastPhoto=null,version='',tab='cat',page=1,store=false,found=null;
-const flt={q:'',own:'',line:'',year:'',color:'',series:'',designer:'',type:''};
+const flt={q:'',own:'',line:'',year:'',color:'',series:'',designer:'',type:'',lot:''};
 const TYPED=['series','designer'];const PER=[10,25,50,100,250];let perPage=50;let sort='',asks=null,det=null;
 const IC={filter:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',back:'<path d="m15 5-7 7 7 7"/>',cart:'<path d="M3 4h2l2.500 11h10l2.500-8H6.200"/><circle cx="9" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
 add:'<path d="M3 21V10l9-6 9 6v11"/><path d="M12 10.500v8M8 14.500h8"/>',
@@ -259,18 +262,24 @@ const item=(r,price)=>{const k=docId(r[0]);return `<div class="item"><a class="o
 // atualiza coração e quantidade onde o carrinho aparece, sem redesenhar a tela
 const mark=k=>{document.querySelectorAll(`[data-quick=wish][data-car="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',wish.has(k)));
   document.querySelectorAll(`[data-qty="${k}"]`).forEach(x=>{x.textContent=units(k).length+'×';x.hidden=!units(k).length})};
-const viewToggle=()=>`<div class="tools"><select data-per aria-label="Resultados por página">${PER.map(n=>`<option value="${n}" ${n===perPage?'selected':''}>${n} por pág.</option>`).join('')}</select><select data-sort aria-label="Ordenar">${[['','Ordenar'],['year','Ano: mais novos'],['yearold','Ano: mais antigos'],['name','Nome: A a Z'],['price','Menor preço'],['pricehigh','Maior preço']].map(([v,t])=>`<option value="${v}" ${v===sort?'selected':''}>${t}</option>`).join('')}</select><div class="seg" role="group" aria-label="Visualização">${[['grid','Grade'],['list','Lista']].map(([v,t])=>`<button data-view="${v}" aria-pressed="${document.body.dataset.view===v}" aria-label="${t}" title="${t}">${icon(v)}</button>`).join('')}</div></div>`;
+const viewToggle=()=>`<div class="tools"><select data-per aria-label="Resultados por página">${PER.map(n=>`<option value="${n}" ${n===perPage?'selected':''}>${n} / pág</option>`).join('')}</select><select data-sort aria-label="Ordenar">${[['','Ordenar'],['year','Mais novos'],['yearold','Mais antigos'],['name','A–Z'],['price','Menor preço'],['pricehigh','Maior preço']].map(([v,t])=>`<option value="${v}" ${v===sort?'selected':''}>${t}</option>`).join('')}</select><div class="seg" role="group" aria-label="Visualização">${[['grid','Grade'],['list','Lista']].map(([v,t])=>`<button data-view="${v}" aria-pressed="${document.body.dataset.view===v}" aria-label="${t}" title="${t}">${icon(v)}</button>`).join('')}</div></div>`;
 /* paginação: barra no fim da lista; enquanto ela não aparece, uma menor flutua */
 const pagerIO=new IntersectionObserver(([e])=>{$('#float').hidden=e.isIntersecting||!$('#float').firstChild});
-const pageBtn=(to,label,text,pages)=>`<button data-page="${to}" aria-label="${label}" ${to<1||to>pages||to===page?'disabled':''}>${text}</button>`;
+const pageBtn=(to,label,text,pages)=>`<button data-page="${to}" aria-label="${label}" ${to<1||to>pages?'disabled':''}>${text}</button>`;
+// 1 … 4 5 6 … 832
+const pageList=(p,n)=>{const s=[...new Set([1,p-1,p,p+1,n,...(p<4?[2,3,4]:[]),...(p>n-3?[n-3,n-2,n-1]:[])])].filter(x=>x>0&&x<=n).sort((a,b)=>a-b);
+  return s.flatMap((x,i)=>i&&x-s[i-1]>1?[x-s[i-1]===2?x-1:0,x]:[x])};
+console.assert(pageList(1,832)+''==='1,2,3,4,0,832'&&pageList(5,832)+''==='1,0,4,5,6,0,832'&&pageList(832,832)+''==='1,0,829,830,831,832'&&pageList(2,3)+''==='1,2,3');
 function paginate(l){const pages=Math.max(1,Math.ceil(l.length/perPage));page=Math.min(Math.max(1,page),pages);
   const el=$('#pager'),float=$('#float');pagerIO.disconnect();
   const step=[pageBtn(page-1,'Página anterior','‹',pages),pageBtn(page+1,'Próxima página','›',pages)];
-  float.innerHTML=pages>1?`${step[0]}<span>${page} / ${pages}</span>${step[1]}`:'';float.hidden=true;
-  if(el){el.innerHTML=pages>1?`${pageBtn(1,'Primeira página','«',pages)}${step[0]}<span>Página ${page} de ${pages.toLocaleString('pt-BR')}</span>${step[1]}${pageBtn(pages,'Última página','»',pages)}`:'';if(pages>1)pagerIO.observe(el)}
+  float.innerHTML=pages>1?`${step[0]}<label><input data-jump type="number" inputmode="numeric" min="1" max="${pages}" value="${page}" aria-label="Ir para a página">/ ${pages}</label>${step[1]}`:'';float.hidden=true;
+  const n=x=>x.toLocaleString('pt-BR');
+  if(el){el.innerHTML=pages>1?`<p>${n((page-1)*perPage+1)}–${n(Math.min(page*perPage,l.length))} de ${n(l.length)}</p><div>${step[0]}${pageList(page,pages).map(x=>x?`<button data-page="${x}" aria-label="Página ${x}" ${x===page?'aria-current="page"':''}>${x}</button>`:'<span>…</span>').join('')}${step[1]}</div>`:'';if(pages>1)pagerIO.observe(el)}
   return l.slice((page-1)*perPage,page*perPage)}
 const redrawList=()=>{if(tab==='market')drawAds();else if(tab==='user')drawProfile();else if($('#list'))results()};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-page]');if(!t)return;page=+t.dataset.page;redrawList();$('.bar')?.scrollIntoView()});
+document.addEventListener('change',e=>{if(!e.target.matches('[data-jump]'))return;page=Math.round(+e.target.value)||1;redrawList();$('.bar')?.scrollIntoView()});
 document.addEventListener('change',e=>{if(!e.target.matches('[data-per]'))return;const n=+e.target.value;if(!PER.includes(n))return;perPage=n;page=1;try{localStorage.setItem('per',n)}catch{}redrawList()});
 // por preço só entra quem tem anúncio
 function sorted(l,{year,name,price}){if(!sort)return l;
@@ -284,19 +293,26 @@ document.addEventListener('change',async e=>{if(!e.target.matches('[data-sort]')
   if(sort.startsWith('price'))await loadAsks();
   redrawList()});
 
+// "2026 H": ano e letra da caixa
+const inLot=(r,v)=>{const [y,l]=v.split(' ');return r[F.year]==y&&(r[F.lot]||'').includes(l)};
+const lotNames=()=>[...new Set(cat.flatMap(r=>r[F.lot]?[...r[F.lot]].map(l=>r[F.year]+' '+l):[]))].sort((a,b)=>b.slice(0,4)-a.slice(0,4)||a.localeCompare(b));
+function lotBox(l){const list=k=>l.filter(r=>r[F.type]===k).map(r=>`<a data-link href="${esc(docId(r[0]))}">${esc(r[F.name])}</a>`).join(', ')||'não informado';
+  return `<dl class="lotbox"><dt>STH</dt><dd>${list('sth')}</dd><dt>TH</dt><dd>${list('th')}</dd></dl>`}
 function match(){const words=norm(flt.q).split(/\s+/).filter(Boolean).map(w=>COLORS[w]||w);
   return cat.filter(r=>{const n=qty(r);
     if((tab==='gar'||flt.own==='y')&&!n)return false;if(tab==='cat'&&flt.own==='n'&&n)return false;if(flt.own==='d'&&n<2)return false;if(flt.own==='w'&&!wish.has(docId(r[0])))return false;
-    return (!flt.line||r[F.line]===flt.line)&&(!flt.year||r[F.year]==flt.year)&&(!flt.color||base(r[F.color]).includes(flt.color))&&(!flt.series||norm(r[F.series]).includes(norm(flt.series)))&&(!flt.designer||norm(r[F.designer]).includes(norm(flt.designer)))&&(!flt.type||r[F.type]===flt.type)&&words.every(w=>r.s.includes(w))})}
+    return (!flt.line||r[F.line]===flt.line)&&(!flt.year||r[F.year]==flt.year)&&(!flt.lot||inLot(r,flt.lot))&&(!flt.color||base(r[F.color]).includes(flt.color))&&(!flt.series||norm(r[F.series]).includes(norm(flt.series)))&&(!flt.designer||norm(r[F.designer]).includes(norm(flt.designer)))&&(!flt.type||r[F.type]===flt.type)&&words.every(w=>r.s.includes(w))})}
 const opts=(list,sel,all)=>`<option value="">${all}</option>`+list.map(([v,t])=>`<option value="${esc(v)}" ${v==sel?'selected':''}>${esc(t)}</option>`).join('');
 const uniq=i=>[...new Set(cat.filter(r=>(!flt.line||r[F.line]===flt.line)&&(!flt.year||r[F.year]==flt.year)).map(r=>r[i]).filter(Boolean))];
 function results(){const byPrice=sort.startsWith('price');if(byPrice&&!asks){$('#list').innerHTML='<p>Carregando preços…</p>';loadAsks().then(()=>$('#list')&&results());return}
-  const l=sorted(match(),rowKeys);const units=l.reduce((a,r)=>a+qty(r),0);
+  let l=sorted(match(),rowKeys);
+  if(flt.lot&&!sort){const rank=r=>({sth:0,th:1})[r[F.type]]??2;l=[...l].sort((a,b)=>rank(a)-rank(b))}
+  $('#lotinfo').innerHTML=flt.lot&&l.length?lotBox(cat.filter(r=>inLot(r,flt.lot))):'';const units=l.reduce((a,r)=>a+qty(r),0);
   $('#count').textContent=tab==='gar'?`${plural(l.length,'modelo','modelos')}, ${plural(units,'carrinho','carrinhos')}`:`${plural(l.length,'lançamento','lançamentos')}, você tem ${l.filter(qty).length}`;
   chips();
   $('#list').innerHTML=paginate(l).map(r=>item(r,byPrice?'<small>a partir de</small>'+brl(ask(r)):null)).join('')+(l.length?'':empty(byPrice?'Nenhum destes carrinhos está à venda':'Nada encontrado','Tire algum filtro ou mude a busca.','<button data-act="clearf">Limpar filtros</button>'))}
 let filtersOpen=false;
-const FILTERS={line:v=>LINES[v],year:v=>v,color:v=>Object.keys(COLORS).find(k=>COLORS[k]===v),series:v=>'Série: '+v,designer:v=>'Designer: '+v,type:v=>({th:'Treasure Hunt',sth:'Super Treasure Hunt',chase:'Chase'})[v],own:v=>({y:'Que tenho',n:'Que não tenho',d:'Repetidos',w:'Lista de desejos'})[v]};
+const FILTERS={line:v=>LINES[v],year:v=>v,color:v=>Object.keys(COLORS).find(k=>COLORS[k]===v),series:v=>'Série: '+v,designer:v=>'Designer: '+v,type:v=>({th:'Treasure Hunt',sth:'Super Treasure Hunt',chase:'Chase'})[v],lot:v=>'Lote '+v.split(' ')[1]+' de '+v.split(' ')[0],own:v=>({y:'Que tenho',n:'Que não tenho',d:'Repetidos',w:'Lista de desejos'})[v]};
 function chips(){if(!$('#chips'))return;const on=Object.keys(FILTERS).filter(k=>flt[k]);$('#nf').textContent=on.length||'';
   $('#chips').innerHTML=on.map(k=>`<button data-unfilter="${k}" aria-label="Tirar o filtro ${esc(FILTERS[k](flt[k]))}">${esc(FILTERS[k](flt[k]))}<span aria-hidden="true">×</span></button>`).join('')+(on.length>1?'<button class="quiet" data-act="clearf">Limpar tudo</button>':'')}
 const dataTools=()=>`<h3>Seus dados</h3><p class="mut">Ficam na sua conta e funcionam em qualquer aparelho.</p><div class="row"><button data-act="backup">Salvar cópia</button><label class="btn">Restaurar<input type="file" id="restore" accept=".json" hidden></label><button data-act="csv">Exportar planilha</button></div>`;
@@ -308,14 +324,15 @@ function listView(){
   $('#view').innerHTML=(tab==='gar'?`<h2>Sua garagem</h2><p class="mut">Total pago (onde informado): <b>${brl(paid)}</b></p>`:'<h2 class="sr">Catálogo</h2>')+
   `<div class="search"><input id="q" type="search" placeholder="Nome, código ou cor" aria-label="Pesquisar por nome, código, cor ou série" value="${esc(flt.q)}"><button class="ftoggle" data-act="filters" aria-expanded="${filtersOpen}" aria-controls="filters">${icon('filter')}Filtros <b id="nf"></b></button></div><div id="chips" class="chips"></div>
   <div class="shop"><aside id="filters" class="${filtersOpen?'open':''}"><div class="filters">
-  <select data-f="line" aria-label="Categoria">${opts(Object.entries(LINES),flt.line,'Todas as categorias')}</select>
-  <select data-f="year" aria-label="Ano">${opts([...new Set(cat.map(r=>r[F.year]).filter(Boolean))].map(y=>[y,y]),flt.year,'Todos os anos')}</select>
-  <select data-f="color" aria-label="Cor">${opts(Object.entries(COLORS).map(([p,e])=>[e,p]),flt.color,'Todas as cores')}</select>
-  <input data-f="series" list="series" placeholder="Série: digite ou escolha" aria-label="Série" value="${esc(flt.series)}"><datalist id="series">${uniq(F.series).sort().map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
-  <input data-f="designer" list="designers" placeholder="Designer do molde" aria-label="Designer do molde" value="${esc(flt.designer)}"><datalist id="designers">${[...new Set(cat.map(r=>r[F.designer]).filter(d=>d&&!/[(?]|unknown| and /i.test(d)))].sort().map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
-  <select data-f="type" aria-label="Raridade">${opts([['th','Treasure Hunt'],['sth','Super Treasure Hunt'],['chase','Chase']],flt.type,'Qualquer raridade')}</select>
-  <select data-f="own" aria-label="Coleção">${opts(own_,flt.own,tab==='gar'?'Toda a garagem':'Tenho e não tenho')}</select></div></aside>
-  <section><div class="bar"><p class="mut" id="count" role="status"></p>${viewToggle()}</div><div id="list" class="cards"></div><div id="pager" class="pager" role="navigation" aria-label="Páginas"></div></section></div>`+
+  <select data-f="line" aria-label="Categoria">${opts(Object.entries(LINES),flt.line,'Categoria')}</select>
+  <select data-f="year" aria-label="Ano">${opts([...new Set(cat.map(r=>r[F.year]).filter(Boolean))].map(y=>[y,y]),flt.year,'Ano')}</select>
+  <select data-f="lot" aria-label="Lote da mainline">${opts(lotNames().map(v=>[v,v]),flt.lot,'Lote')}</select>
+  <select data-f="type" aria-label="Raridade">${opts([['th','TH'],['sth','STH'],['chase','Chase']],flt.type,'Raridade')}</select>
+  <input data-f="series" list="series" placeholder="Série" aria-label="Série" value="${esc(flt.series)}"><datalist id="series">${uniq(F.series).sort().map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+  <input data-f="designer" list="designers" placeholder="Designer" aria-label="Designer do molde" value="${esc(flt.designer)}"><datalist id="designers">${[...new Set(cat.map(r=>r[F.designer]).filter(d=>d&&!/[(?]|unknown| and /i.test(d)))].sort().map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+  <select data-f="own" aria-label="Coleção">${opts(own_,flt.own,tab==='gar'?'Garagem':'Coleção')}</select>
+  <div class="swatches" role="group" aria-label="Cor">${Object.entries(COLORS).map(([p,e])=>`<button data-color="${e}" aria-pressed="${flt.color===e}" aria-label="${p}" title="${p}"><i style="background:${CSS[e]}"></i></button>`).join('')}</div></div></aside>
+  <section><div class="bar"><p class="mut" id="count" role="status"></p>${viewToggle()}</div><div id="lotinfo"></div><div id="list" class="cards"></div><div id="pager" class="pager" role="navigation" aria-label="Páginas"></div></section></div>`+
   (tab==='cat'?`<h2>Catálogo</h2><p class="mut">Versão ${esc(version)}. Atualiza sozinho toda semana.</p>${role==='admin'?'<div class="row"><button data-act="update">Atualizar catálogo</button></div>':''}
   <p class="mut">Dados e imagens: <a href="https://hotwheels.fandom.com" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA; imagens dos respectivos autores), via SuatGulen/hw-catalog. Sem vínculo com a Mattel.</p>`:
   dataTools());
@@ -380,12 +397,12 @@ function csv(){const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;retu
   download('hotwheels.csv','\ufeff'+rows.map(l=>l.map(cell).join(';')).join('\n'),'text/csv')}
 function carView(key){const r=byId.get(key),u_=units(key);
   const rows=[['Ano',r[F.year]],['Categoria',LINES[r[F.line]]],['Série',r[F.series]],['Nº na série',r[F.sno]],['Nº no ano',r[F.col]],['Cor',r[F.color]],['Código',r[F.toy]],['Designer',r[F.designer]],['Raridade',badge(r)]].filter(x=>x[1]);
-  $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}<h2>${esc(r[F.name])} ${first(r)}</h2>
+  $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="carcols"><div class="media"><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}</div><div class="info"><h2>${esc(r[F.name])} ${first(r)}</h2>
   <button id="buyjump" class="buy" data-act="tooffers" hidden></button>
   <div class="actions"><button class="pri" data-act="add">${icon('add')}${u_.length?'Adicionar repetido':'Adicionar à coleção'}</button><button data-act="wish" aria-pressed="${wish.has(key)}">${icon('heart')}${wish.has(key)?'Nos desejos':'Lista de desejos'}</button><button data-act="share">${icon('share')}Compartilhar</button></div>
   ${u_.length?`<div class="owned"><p class="has"><b>${u_.length===1?'Você tem 1 na garagem':`Você tem ${u_.length} na garagem`}</b></p>`+u_.map((u,i)=>`<div class="unit"><label>Pago (R$)<input inputmode="decimal" data-paid="${i}" placeholder="opcional" value="${u.p==null?'':String(u.p).replace('.',',')}"></label><button data-s="sell" data-i="${i}">${u.l?'Ver anúncio':'Anunciar'}</button><button data-sell="${i}">Vendi</button><button data-del="${i}" aria-label="Remover unidade ${i+1} da garagem" title="Remover">${icon('trash')}</button></div>`).join('')+'</div>':''}
   <div id="sell"></div>${can.photo()?`<div class="row"><label class="btn">${icon('camera')}${photos.has(key)?'Trocar foto':'Usar minha foto'}<input type="file" accept="image/*" id="own" hidden></label></div>`:''}
-  <h3>Ficha técnica</h3><dl id="specs">${rows.map(x=>`<dt>${x[0]}</dt><dd>${x[0]==='Cor'?dot(r)+' '+esc(corPt(x[1])):esc(x[1])}</dd>`).join('')}</dl><div id="about"></div>
+  <h3>Ficha técnica</h3><dl id="specs">${rows.map(x=>`<dt>${x[0]}</dt><dd>${x[0]==='Cor'?dot(r)+' '+esc(corPt(x[1])):esc(x[1])}</dd>`).join('')}</dl><div id="about"></div></div></div>
   <h3 id="forsale">À venda</h3><div id="offers"><p class="mut">Carregando…</p></div><h3>Histórico de preços de venda</h3><div id="hist"><p class="mut">Carregando…</p></div></div>`;
   offers(key);priceHistory(key);moreDetails(key)}
 const loadDetails=()=>det||=fetch('details.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(e=>{det=null;throw e});
@@ -394,6 +411,7 @@ async function moreDetails(key){const r=byId.get(key);let d;try{d=await loadDeta
   const [debut,text,title,translated]=d.c[r[F.cast]]||[],[base_,wheels,land,tires]=d.v[r[0]]||[];
   const k=debut&&docId(debut),f=k&&byId.get(k);
   const rows=[['Primeira versão',k===key?'É este carrinho':f?`<a data-link href="${esc(k)}">${esc(f[F.name])}${f[F.year]?` (${esc(f[F.year])})`:''}</a>`:''],['Material da base',esc(base_)],['Tipo de roda',esc(wheels)],['Pneu',esc(tires)],['Fabricado em',esc(land)]];
+  if(r[F.lot])rows.unshift(['Lote',[...r[F.lot]].map(l=>`<button class="lotbtn" data-lot="${esc(r[F.year]+' '+l)}">${l}</button>`).join('')]);
   specs.insertAdjacentHTML('beforeend',rows.filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join(''));
   if(text)$('#about').innerHTML=`<details class="aboutbox"><summary>Sobre o modelo</summary><p class="about">${esc(text)}</p><p class="mut">${translated?'Tradução automática':'Texto original em inglês'}. Fonte: <a href="https://hotwheels.fandom.com/wiki/${encodeURIComponent(String(title).replace(/ /g,'_'))}" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA).</p></details>`}
 // uma linha por dia (média), como no mercado da Steam
@@ -441,6 +459,8 @@ document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed==
   else if(a==='back')history.state?.in?history.back():go('');
   else if(a==='tooffers')$('#forsale').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   else if(a==='filters'){filtersOpen=!filtersOpen;t.setAttribute('aria-expanded',filtersOpen);$('#filters').classList.toggle('open',filtersOpen)}
+  else if(t.dataset.color){flt.color=flt.color===t.dataset.color?'':t.dataset.color;page=1;listView()}
+  else if(t.dataset.lot){for(const x in flt)flt[x]='';flt.lot=t.dataset.lot;sort='';go('')}
   else if(a==='clearf'){for(const x in flt)flt[x]='';page=1;listView()}
   else if(t.dataset.unfilter){flt[t.dataset.unfilter]='';page=1;listView()}
   else if(t.dataset.mode){store=t.dataset.mode==='1';scanView()}
