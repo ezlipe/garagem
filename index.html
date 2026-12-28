@@ -133,6 +133,9 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}dt{color:var(--mut)}
 .citem{flex-wrap:nowrap;align-items:flex-start}.citem>div{min-width:0}.citem .tag{margin:4px 8px 0 0}.citem .price{padding-top:4px}.citem>button{flex:none;width:44px;padding:0}.citem div button{padding-left:0}
 .photorow{align-items:center}.row>#myphoto{flex:none}#myphoto .av{width:80px;height:80px}
 #msg{position:fixed;left:16px;right:16px;bottom:76px;max-width:420px;margin:auto;background:var(--fg);color:#fff;padding:10px 14px;border-radius:8px;z-index:20}
+#anonbar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:var(--well);border-bottom:1px solid var(--line);padding:10px 16px}#anonbar[hidden]{display:none}#anonbar p{margin:0;font-size:.9rem;flex:1 1 220px;max-width:640px}#anonbar button{flex:none}
+body.anon :is(.acts,.qty,[data-f=own],[data-act=add],[data-act=wish]){display:none}body.anon .actions [data-act=share]{grid-column:1/-1}
+#ai input{flex:1 1 100%}
 @media(min-width:900px){
 .ftoggle{display:none}.offer{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto auto}.offer .cnd{grid-row:1;grid-column:3}.offer .price{grid-row:1;grid-column:4}.obtns{grid-row:1;grid-column:5;flex-wrap:nowrap}
 body{padding-bottom:40px}
@@ -166,6 +169,7 @@ nav a[data-tab=scan] .ic{box-sizing:content-box;width:26px;height:26px;padding:1
 <header><div class="wrap"><h1><a href="./" data-link>Garagem 1:64</a></h1>
 <nav aria-label="Seções"><a href="./" data-link data-tab="cat" data-icon="search">Catálogo</a><a href="garagem" data-link data-tab="gar" data-icon="car">Garagem</a><a href="escanear" data-link data-tab="scan" data-icon="camera">Escanear</a><a href="mercado" data-link data-tab="market" data-icon="tag">Mercado</a><a href="vendidos" data-link data-tab="sold" data-icon="money">Vendidos</a></nav>
 <div class="userbar"><a id="cartlink" href="carrinho" data-link aria-label="Carrinho de compras"><span id="cartcount" hidden></span></a><a id="me" href="editar-perfil" data-link aria-label="Perfil">Entrar</a></div></div></header>
+<div id="anonbar" role="note" hidden><p>Você está deslogado. Dá para identificar miniaturas pelo <a data-link href="escanear">Escanear</a>. Para adicionar à coleção ou vender, faça login.</p><button class="pri" data-s="login">Entrar</button></div>
 <main id="main" tabindex="-1"><div id="view"><p class="sr" role="status">Carregando o catálogo…</p><div class="cards skel" aria-hidden="true"><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div></div></div></main>
 <div id="float" class="pager float" role="navigation" aria-label="Páginas (atalho)" hidden></div>
 <dialog id="dlg"></dialog><div id="msg" role="status" hidden></div>
@@ -308,7 +312,7 @@ function results(){const byPrice=sort.startsWith('price');if(byPrice&&!asks){$('
   let l=sorted(match(),rowKeys);
   if(flt.lot&&!sort){const rank=r=>({sth:0,th:1})[r[F.type]]??2;l=[...l].sort((a,b)=>rank(a)-rank(b))}
   $('#lotinfo').innerHTML=flt.lot&&l.length?lotBox(cat.filter(r=>inLot(r,flt.lot))):'';const units=l.reduce((a,r)=>a+qty(r),0);
-  $('#count').textContent=tab==='gar'?`${plural(l.length,'modelo','modelos')}, ${plural(units,'miniatura','miniaturas')}`:`${plural(l.length,'lançamento','lançamentos')}, você tem ${l.filter(qty).length}`;
+  $('#count').textContent=tab==='gar'?`${plural(l.length,'modelo','modelos')}, ${plural(units,'miniatura','miniaturas')}`:plural(l.length,'lançamento','lançamentos')+(anon()?'':`, você tem ${l.filter(qty).length}`);
   chips();
   $('#list').innerHTML=paginate(l).map(r=>item(r,byPrice?'<small>a partir de</small>'+brl(ask(r)):null)).join('')+(l.length?'':empty(byPrice?'Nenhuma destas miniaturas está à venda':'Nada encontrado','Tire algum filtro ou mude a busca.','<button data-act="clearf">Limpar filtros</button>'))}
 let filtersOpen=false;
@@ -338,17 +342,18 @@ function listView(){
   dataTools());
   results()}
 
-function scanView(){$('#view').innerHTML=`<h2>Escanear</h2><div class="row"><button data-mode="0" aria-pressed="${!store}">Adicionar</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button></div>
-  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo. Miniatura solta é reconhecida melhor com a leitura por IA.</p>
-  <div class="row"><label class="btn pri">${icon('camera')}Tirar foto<input type="file" accept="image/*" capture="environment" id="cam" hidden></label><label class="btn">${icon('image')}Da galeria<input type="file" accept="image/*" id="gal" hidden></label></div>
-  <form id="code" class="row"><input id="codein" placeholder="Número da cartela ou nome" aria-label="Número ou nome"><button style="flex:none" aria-label="Buscar" title="Buscar">${icon('search')}</button></form><div id="res"></div>
-  <details><summary>Leitura por IA (opcional)</summary><p class="mut">Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica só neste aparelho e a foto é enviada ao Google.</p>
+const aiBox=()=>`<details><summary>Leitura por IA (opcional)</summary><p class="mut">Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica só neste aparelho e a foto é enviada ao Google.</p>
   <form id="ai" class="row"><input id="key" type="password" placeholder="Chave da API" aria-label="Chave da API" value="${esc(pref('key'))}"><input id="model" aria-label="Modelo" value="${esc(pref('model')||'gemini-flash-latest')}"><button>Salvar chave</button></form></details>`;
+
+function scanView(){$('#view').innerHTML=`<h2>Escanear</h2>${anon()?'':`<div class="row"><button data-mode="0" aria-pressed="${!store}">Adicionar</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button></div>`}
+  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo.${anon()?'':' Miniatura solta é reconhecida melhor com a leitura por IA, que você ativa em <a data-link href="editar-perfil">Editar perfil</a>.'}</p>
+  <div class="row"><label class="btn pri">${icon('camera')}Tirar foto<input type="file" accept="image/*" capture="environment" id="cam" hidden></label><label class="btn">${icon('image')}Da galeria<input type="file" accept="image/*" id="gal" hidden></label></div>
+  <form id="code" class="row"><input id="codein" placeholder="Número da cartela ou nome" aria-label="Número ou nome"><button style="flex:none" aria-label="Buscar" title="Buscar">${icon('search')}</button></form><div id="res"></div>`;
   if(found)showFound()}
 function showFound(){const el=$('#res');if(!el)return;if(!found.length){el.innerHTML='<p>Não encontrei no catálogo. Tente outra foto mais de perto ou digite o código.</p>';return}
   const mine=found.filter(qty);
-  el.innerHTML=(store?`<div class="verdict ${mine.length?'has':'hasnt'}">${found.length===1?(mine.length?`Você já tem (${qty(found[0])})`:'Você não tem'):(mine.length?`Você tem ${mine.length} destas versões`:'Você não tem nenhuma destas')}</div>`:'')+
-  `<p>${found.length>1?'Qual destes é o seu? Toque para confirmar.':'Toque para ver e adicionar.'}</p>`+ `<div class="cards">${found.map(r=>item(r)).join('')}</div><div class="row"><button data-act="clear">Limpar resultado</button></div>`;}
+  el.innerHTML=(store&&!anon()?`<div class="verdict ${mine.length?'has':'hasnt'}">${found.length===1?(mine.length?`Você já tem (${qty(found[0])})`:'Você não tem'):(mine.length?`Você tem ${mine.length} destas versões`:'Você não tem nenhuma destas')}</div>`:'')+
+  `<p>${found.length>1?'Qual destes é o seu? Toque para confirmar.':anon()?'Toque para ver a ficha.':'Toque para ver e adicionar.'}</p>`+ `<div class="cards">${found.map(r=>item(r)).join('')}</div><div class="row"><button data-act="clear">Limpar resultado</button></div>`;}
 function openSingle(){if(found.length===1&&!store)go(docId(found[0][0]))}
 
 function find(g){const code=norm(g.toy_no).split('-')[0].replace(/\W/g,'');
@@ -379,7 +384,7 @@ function findText(text){const toks=(text.toUpperCase().match(/\b[A-Z0-9]{5}\b/g)
   return cat.map(r=>{const w=norm(r[F.name]).split(/[^a-z0-9]+/).filter(x=>x.length>1),n=w.filter(x=>seen.has(x)).length;return[n>=2&&n/w.length>=.6?n+n/w.length:0,r]}).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,8).map(x=>x[1])}
 async function readPhoto(file){const el=$('#res');el.innerHTML='<p>Lendo a foto…</p>';
   try{lastPhoto=await shrink(file,480);
-    if(pref('key'))found=find(await askAI(file));
+    if(pref('key')&&!anon())found=find(await askAI(file));
     else{await lib('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','Tesseract');const w=await Tesseract.createWorker('eng');
       try{found=findText((await w.recognize(await shrink(file,2000),{rotateAuto:true})).data.text)}finally{await w.terminate()}}
     showFound();openSingle()}
@@ -428,7 +433,8 @@ async function share(){const data={title:document.title,url:location.href};
   try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.url);say('Link copiado.')}}
   catch(e){if(e.name!=='AbortError')say(data.url)}}
 
-function soldView(){const l=[...sales].sort((a,b)=>a.date-b.date);const sum=f=>l.reduce((a,s)=>a+f(s),0);const k=l.filter(s=>s.paid!=null);
+function soldView(){if(anon()){$('#view').innerHTML=empty('Suas vendas ficam na sua conta','Entre para registrar vendas e ver quanto ganhou.','<button class="pri" data-s="login">Entrar com o Google</button>');return}
+  const l=[...sales].sort((a,b)=>a.date-b.date);const sum=f=>l.reduce((a,s)=>a+f(s),0);const k=l.filter(s=>s.paid!=null);
   const gain=k.reduce((a,s)=>a+s.price-s.paid,0),cost=k.reduce((a,s)=>a+s.paid,0);
   let chart='';if(l.length){const max=Math.max(1,...l.flatMap(s=>[s.price,s.paid||0]));const x=i=>l.length<2?180:48+i*294/(l.length-1),y=v=>160-v/max*140;
     const line=(f,c,dash)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" ${dash} points="${l.map((s,i)=>f(s)==null?'':x(i)+','+y(f(s))).join(' ')}"/>`+l.map((s,i)=>f(s)==null?'':`<circle cx="${x(i)}" cy="${y(f(s))}" r="4" fill="${c}"><title>${esc(s.name)} ${brl(f(s))} ${day(s.date)}</title></circle>`).join('');
@@ -437,7 +443,9 @@ function soldView(){const l=[...sales].sort((a,b)=>a.date-b.date);const sum=f=>l
     l.reverse().map(s=>`<div class="sale"><b>${esc(s.name)}</b><small>${day(s.date)}. Pago ${brl(s.paid)}, vendido ${brl(s.price)}</small> ${s.paid!=null?`<span class="${s.price<s.paid?'hasnt':'has'}">${s.price<s.paid?'Desvalorizou':s.price>s.paid?'Valorizou':'Mesmo valor'} ${s.paid?Math.round((s.price-s.paid)/s.paid*100)+'%':''}</span>`:''}<br><button data-undo="${esc(s.id)}">Desfazer venda</button></div>`).join('')
     :empty('Nenhuma venda ainda','Abra uma miniatura da sua garagem e toque em Marcar como vendida. Aqui aparecem seus lucros e o histórico.','<a class="btn pri" data-link href="garagem">Ir para a garagem</a>')}
 
-function render(){pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'Garagem 1:64';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
+// deslogado: sem recursos de coleção (as regras do Firestore já barram a escrita; aqui é só a tela)
+const anon=()=>!!fs&&!user;
+function render(){document.body.classList.toggle('anon',anon());$('#anonbar').hidden=!(anon()&&authReady);if(anon()){store=false;flt.own=''}pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'Garagem 1:64';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
   $('#view').className=['scan','sold','edit'].includes(tab)?'narrow':'';
   tab==='scan'?scanView():tab==='sold'?soldView():tab==='market'?marketView():tab==='edit'?editView():tab==='user'?userView(handle):tab==='car'?carView(handle):tab==='cart'?cartView():listView()}
 

@@ -436,7 +436,7 @@ function editView() {
     <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>
     <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>${role === 'admin' ? `<h3>Equipe</h3><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
     <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}${can.moderate() ? '<h3>Denúncias</h3><div id="reports"></div>' : ''}
-    <h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
+    ${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
   if (role === 'admin') teamList();
   if (can.moderate()) reportList();
 }
