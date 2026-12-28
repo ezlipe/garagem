@@ -68,8 +68,8 @@ assert country("Malaysia or China") == ["Malásia", "China"] and country("50") =
 assert wheel("5SP") == ["5 raios (5SP)"] and wheel("PR5") == ["PR5"] and wheel("") == []
 
 
-def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "garagem-build"}), timeout=300) as r:
+def get(url, timeout=300):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "garagem-build"}), timeout=timeout) as r:
         return r.read()
 
 
@@ -124,7 +124,7 @@ def lots(today):
     """{ano: {letra: [códigos]}}. Anos antigos não mudam e ficam no cache."""
     done = json.loads(LOTS_CACHE.read_text()) if LOTS_CACHE.exists() else {}
     robots = urllib.robotparser.RobotFileParser()
-    robots.parse(get("https://164custom.com/robots.txt").decode("utf-8", "replace").splitlines())
+    robots.parse(get("https://164custom.com/robots.txt", 30).decode("utf-8", "replace").splitlines())
     for year in range(2018, today.year + 2):
         if year < today.year - 1 and str(year) in done: continue
         found = dict(done.get(str(year), {}))
@@ -133,7 +133,7 @@ def lots(today):
             if not robots.can_fetch("garagem-build", url): raise PermissionError("robots.txt não permite " + url)
             time.sleep(.3)
             try:
-                page = codes(get(url).decode("utf-8", "replace"))
+                page = codes(get(url, 30).decode("utf-8", "replace"))
             except urllib.error.HTTPError as e:
                 if e.code != 404: raise
                 page = []

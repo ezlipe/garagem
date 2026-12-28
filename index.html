@@ -326,7 +326,7 @@ function listView(){
   <div class="shop"><aside id="filters" class="${filtersOpen?'open':''}"><div class="filters">
   <select data-f="line" aria-label="Categoria">${opts(Object.entries(LINES),flt.line,'Categoria')}</select>
   <select data-f="year" aria-label="Ano">${opts([...new Set(cat.map(r=>r[F.year]).filter(Boolean))].map(y=>[y,y]),flt.year,'Ano')}</select>
-  <select data-f="lot" aria-label="Lote da mainline">${opts(lotNames().map(v=>[v,v]),flt.lot,'Lote')}</select>
+  <select data-f="lot" aria-label="Lote da mainline" ${lotNames().length?'':'hidden'}>${opts(lotNames().map(v=>[v,v]),flt.lot,'Lote')}</select>
   <select data-f="type" aria-label="Raridade">${opts([['th','TH'],['sth','STH'],['chase','Chase']],flt.type,'Raridade')}</select>
   <input data-f="series" list="series" placeholder="Série" aria-label="Série" value="${esc(flt.series)}"><datalist id="series">${uniq(F.series).sort().map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
   <input data-f="designer" list="designers" placeholder="Designer" aria-label="Designer do molde" value="${esc(flt.designer)}"><datalist id="designers">${[...new Set(cat.map(r=>r[F.designer]).filter(d=>d&&!/[(?]|unknown| and /i.test(d)))].sort().map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
