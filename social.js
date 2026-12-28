@@ -263,7 +263,7 @@ const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id })
 
 async function marketView() {
   $('#view').innerHTML = fs ? `<h2>Mercado</h2><input id="mq" type="search" placeholder="Buscar anúncios" aria-label="Buscar anúncios" value="${esc(mq)}" style="width:100%">
-    <div class="bar"><select id="mc" aria-label="Estado">${opts(CONDS.map(c => [c, c]), mcond, 'Qualquer estado')}</select>${viewToggle()}</div><div id="ads" class="cards"><p>Carregando anúncios…</p></div>`
+    <div class="bar"><select id="mc" aria-label="Estado">${opts(CONDS.map(c => [c, c]), mcond, 'Qualquer estado')}</select>${viewToggle()}</div><div id="ads" class="cards"><p>Carregando anúncios…</p></div><div id="pager" class="pager" role="navigation" aria-label="Páginas"></div>`
     : '<p>O mercado precisa da configuração do Firebase (veja o LEIAME).</p>';
   if (!fs) return;
   // shortcut: busca nos 200 anúncios mais novos; paginar quando passar disso
@@ -274,7 +274,7 @@ function drawAds() {
   if (!$('#ads')) return;
   const w = norm(mq).split(/\s+/).filter(Boolean);
   const l = market.filter(a => (!mcond || a.cond === mcond) && w.every(x => norm(a.name + ' ' + (byId.get(a.key)?.s || '')).includes(x)));
-  $('#ads').innerHTML = l.length ? sorted(l.map(a => ({ ...a, price: Number(a.price) })), adKeys).map(adCard).join('') : (market.length ? empty('Nenhum anúncio encontrado', 'Mude a busca ou o estado do carrinho.') : empty('Ainda não há anúncios', 'Seja o primeiro: abra um carrinho da sua garagem e toque em Anunciar.', '<a class="btn pri" data-link href="garagem">Ir para a garagem</a>'));
+  $('#ads').innerHTML = l.length ? paginate(sorted(l.map(a => ({ ...a, price: Number(a.price) })), adKeys)).map(adCard).join('') : (paginate([]), market.length ? empty('Nenhum anúncio encontrado', 'Mude a busca ou o estado do carrinho.') : empty('Ainda não há anúncios', 'Seja o primeiro: abra um carrinho da sua garagem e toque em Anunciar.', '<a class="btn pri" data-link href="garagem">Ir para a garagem</a>'));
 }
 // quem está vendendo este carrinho
 let offerData = { list: [], who: new Map(), cond: '', sort: 'low' };
@@ -356,9 +356,11 @@ let profileData = null;
 function drawProfile() {
   if (!$('#sale') || !profileData) return;
   const { l, cars, own_ } = profileData, byPrice = sort.startsWith('price'), sale = sorted(l, adKeys);
-  const shelfList = sorted(cars, { year: x => x[0][F.year], name: x => x[0][F.name], price: x => ask(x[0]) });
-  $('#sale').innerHTML = sale.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. <a data-link href="garagem">Abra um carrinho da garagem</a> e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`;
-  $('#shelf').innerHTML = shelfList.slice(0, 120).map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${byPrice ? `<span class="price"><small>a partir de</small>${brl(ask(r))}</span>` : ''}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${byPrice && cars.length ? 'Nenhum destes carrinhos está à venda.' : own_ ? 'Sua garagem está vazia.' : 'Nenhum carrinho na coleção ainda.'}</p>`;
+  const shelfAll = sorted(cars, { year: x => x[0][F.year], name: x => x[0][F.name], price: x => ask(x[0]) });
+  // só a aba aberta é paginada e desenhada
+  const onShelf = !$('#shelf').hidden, shown = paginate(onShelf ? shelfAll : sale), shelfList = onShelf ? shown : [];
+  $('#sale').innerHTML = onShelf ? '' : shown.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. <a data-link href="garagem">Abra um carrinho da garagem</a> e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`;
+  $('#shelf').innerHTML = shelfList.map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${byPrice ? `<span class="price"><small>a partir de</small>${brl(ask(r))}</span>` : ''}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${byPrice && cars.length ? 'Nenhum destes carrinhos está à venda.' : own_ ? 'Sua garagem está vazia.' : 'Nenhum carrinho na coleção ainda.'}</p>`;
 }
 async function userView(name) {
   const here = () => tab === 'user' && handle === name;
@@ -385,7 +387,7 @@ async function userView(name) {
       <div class="heroacts">${own_ ? `<div class="row"><a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a><button data-act="share">${icon('share')}Compartilhar</button></div>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div>`}</div></div>
       <div class="tabs" role="tablist">${[['sale', 'tag', 'Anúncios'], ['shelf', 'car', 'Coleção']].map(([id, ic, t], i) => `<button role="tab" data-s="ptab" data-id="${id}" aria-selected="${!i}" aria-controls="${id}">${icon(ic)}${t}</button>`).join('')}</div>
       <div class="bar"><p></p>${viewToggle()}</div>
-      <div id="sale" class="cards" role="tabpanel"></div><div id="shelf" class="cards" role="tabpanel" hidden></div>`;
+      <div id="sale" class="cards" role="tabpanel"></div><div id="shelf" class="cards" role="tabpanel" hidden></div><div id="pager" class="pager" role="navigation" aria-label="Páginas"></div>`;
     profileData = { l: l.map(a => ({ ...a, price: Number(a.price) })), cars, own_ };
     if (sort.startsWith('price')) await loadAsks();
     if (here()) drawProfile();
@@ -539,6 +541,7 @@ document.addEventListener('click', async e => {
   else if (s === 'ptab') {
     document.querySelectorAll('[data-s=ptab]').forEach(x => x.setAttribute('aria-selected', x === t));
     ['sale', 'shelf'].forEach(x => $('#' + x).hidden = x !== id);
+    page = 1; drawProfile();
   }
   else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#ufflag').innerHTML = flag(t.dataset.v); f.querySelector('#towns').innerHTML = ''; }
   else if (s === 'contact') {
@@ -588,5 +591,5 @@ document.addEventListener('submit', async e => {
   }
 });
 document.addEventListener('input', e => { if (e.target.name === 'city') suggest(e.target); });
-document.addEventListener('input', e => { if (e.target.id === 'mq') { mq = e.target.value; drawAds(); } });
-document.addEventListener('change', e => { if (e.target.id === 'mc') { mcond = e.target.value; drawAds(); } });
+document.addEventListener('input', e => { if (e.target.id === 'mq') { mq = e.target.value; page = 1; drawAds(); } });
+document.addEventListener('change', e => { if (e.target.id === 'mc') { mcond = e.target.value; page = 1; drawAds(); } });

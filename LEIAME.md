@@ -59,3 +59,8 @@ As bandeiras dos estados vêm do pacote [flags-brasil](https://github.com/Strate
 ## Detalhes do modelo
 
 O `build.py` também gera `details.json` (primeira versão do molde, descrição, base, rodas e país). A descrição é traduzida na publicação com o modelo aberto Argos (inglês → português), com cache no GitHub Actions; se o tradutor falhar, o site publica com o texto em inglês.
+
+## Limites dos dados do catálogo
+- **Foto ilustrativa:** quando a wiki usa a mesma imagem em versões de cores diferentes, o site avisa. Confira a cor na ficha.
+- **Pneu:** a fonte não informa. "Borracha (Real Riders)" é deduzido do código da roda (RR).
+- **Lote (A–Q):** a fonte não informa.

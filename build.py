@@ -9,7 +9,7 @@ SQL = """select r.uid,r.name,r.year,
  r.release_type,r.color,r.toy_no,s.name,r.series_no,r.col_no,i.path,r.casting_id,k.designer,r.is_new_model
  from releases r left join series s on s.id=r.series_id left join castings k on k.id=r.casting_id
  left join images i on i.id=(select x.image_id from release_images x join images m on m.id=x.image_id
-   where x.release_id=r.id and m.path is not null order by (x.kind='card_back'),(x.role<>'primary'),x.ordinal limit 1)
+   where x.release_id=r.id and m.path is not null and x.role<>'gallery' order by (x.kind='card_back'),(x.role<>'primary'),x.ordinal limit 1)
  order by r.year desc,r.name,r.uid"""
 WHEELS = {"3SP": "3 raios", "5SP": "5 raios", "7SP": "7 raios", "10SP": "10 raios", "RL": "Redline", "RR": "Real Riders (borracha)"}
 COUNTRIES = {"malaysia": "Malásia", "thailand": "Tailândia", "china": "China", "hong kong": "Hong Kong", "hk": "Hong Kong",
@@ -37,6 +37,24 @@ def wheel(v):
     return [f"{WHEELS[v]} ({v})" if v in WHEELS else v] if v else []
 
 
+def tire(v):
+    # a base não tem campo de pneu: Real Riders (código com RR) é borracha; as demais rodas são de plástico
+    v = v.strip()
+    if not v: return []
+    return ["Borracha (Real Riders)" if re.search(r"RR|[Rr]eal [Rr]ider|[Rr]ubber", v) else "Plástico"]
+
+
+def mark_shared(rows):
+    """Acrescenta 1 quando a mesma foto serve a lançamentos de cores diferentes (a wiki repete imagens)."""
+    colors = {}
+    for r in rows:
+        if r[10]: colors.setdefault(r[10], set()).add((r[5] or "").strip().lower())
+    return [(*r, int(len(colors.get(r[10], ())) > 1)) for r in rows]
+
+
+assert tire("Gray RR10SPM") == ["Borracha (Real Riders)"] and tire("5SP") == ["Plástico"] and tire("") == []
+_p = [("", "", 0, "", "", c, "", "", 0, 0, i) for c, i in (("White", "a"), ("ZAMAC", "a"), ("Red", "b"), ("red", "b"), ("Red", None))]
+assert [r[-1] for r in mark_shared(_p)] == [1, 1, 0, 0, 0]
 assert base_type("Plasitc") == ["Plástico"] and base_type("Unpainted Metal") == ["Metal"] and base_type("Black") == []
 assert country("Malaysia or China") == ["Malásia", "China"] and country("50") == []
 assert wheel("5SP") == ["5 raios (5SP)"] and wheel("PR5") == ["PR5"] and wheel("") == []
@@ -86,8 +104,8 @@ def details(db):
     v = {}
     for uid, *values in db.execute("""select r.uid,v.base_type,v.wheel_type,v.country from variations v
             join releases r on r.id=v.release_id order by r.uid,v.ordinal"""):
-        row = v.setdefault(uid, [[], [], []])
-        for found, clean, raw in zip(row, (base_type, wheel, country), values):
+        row = v.setdefault(uid, [[], [], [], []])
+        for found, clean, raw in zip(row, (base_type, wheel, country, tire), (*values, values[1])):
             found += [x for x in clean(raw or "") if x not in found]
     return {"c": c, "v": {uid: [" / ".join(x) for x in row] for uid, row in v.items() if any(row)}}
 
@@ -102,7 +120,7 @@ assert hashlib.sha256(packed).hexdigest() == manifest["sha256"], "arquivo corrom
 with tempfile.NamedTemporaryFile(delete=False) as f:
     f.write(gzip.decompress(packed))
 db = sqlite3.connect(f.name)
-rows = db.execute(SQL).fetchall()
+rows = mark_shared(db.execute(SQL).fetchall())
 assert len(rows) > 40000 and len({r[0] for r in rows}) == len(rows), "catálogo incompleto"
 alias = dict(db.execute("select old_uid,new_uid from release_aliases"))
 save("catalog.json", {"v": manifest["version"], "r": rows, "alias": alias})
