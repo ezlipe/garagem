@@ -54,7 +54,11 @@ a.open:hover .th,button.open:hover .th{border-color:var(--mut)}
 [data-view=list] .acts{position:static;flex-direction:column}[data-view=list] .qty{top:4px;left:4px}
 .first{display:inline-block;background:var(--brand);color:#fff;border-radius:6px;padding:0 7px;font-size:.8rem;font-weight:800;line-height:1.7;vertical-align:middle}
 .th{position:relative}.th .first{position:absolute;left:6px;bottom:6px}
-.tools{display:flex;justify-content:flex-end;gap:8px;margin-left:auto;min-width:0;flex:0 1 auto}.tools select{min-height:40px;padding:6px 4px;min-width:0}.tools .seg,.tools [data-per]{flex:none}.bar{scroll-margin-top:8px}
+.tools{display:flex;justify-content:flex-end;gap:8px;margin-left:auto;min-width:0;flex:0 1 auto}.tools .seg,.tools .dd:has([data-per]){flex:none}.tools .dd>button{min-height:40px;padding:6px 8px;gap:6px}.bar{scroll-margin-top:8px}
+.dd{position:relative;display:inline-block;min-width:0}.dd>button{width:100%;justify-content:space-between}.dd>button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dd>button::after{content:'';flex:none;width:7px;height:7px;margin-top:-4px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg)}.dd>button[aria-expanded=true]::after{margin-top:4px;transform:rotate(225deg)}
+.dd ul{position:absolute;left:0;top:calc(100% + 4px);z-index:8;min-width:100%;width:max-content;max-width:calc(100vw - 32px);max-height:300px;overflow-y:auto;margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(20,20,35,.18);scroll-margin-bottom:96px}.dd ul.end{left:auto;right:0}.dd li button{width:100%;justify-content:space-between;gap:16px;border:0;font-weight:400;white-space:nowrap}.dd li button:hover{background:var(--well)}.dd li [aria-selected=true]{font-weight:800;color:var(--brand)}.dd li [aria-selected=true]::after{content:'✓'}
+.stack .dd>button{font-weight:400;font-size:1rem}
+#sf>.dd{flex:1 0 100%;order:-1}
 .about{max-width:72ch;overflow-wrap:anywhere}
 .carpage{max-width:1060px;margin:auto}.carcols{display:grid;gap:16px}.carcols>*{min-width:0}.carpage .shot{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath fill='%23c4c4cc' d='M8 44V34q0-5 6-6l18-3 14-12q3-2 7-2h22q4 0 7 3l12 11 14 3q5 1 5 7v9h-10a11 11 0 0 0-22 0H41a11 11 0 0 0-22 0z'/%3E%3Ccircle fill='%23c4c4cc' cx='30' cy='45' r='8'/%3E%3Ccircle fill='%23c4c4cc' cx='92' cy='45' r='8'/%3E%3C/svg%3E") center/min(320px,70%) no-repeat;border:1px solid var(--line);border-radius:14px;min-height:240px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .carpage h2{font-size:1.6rem;line-height:1.2;margin:0}.carpage .note{font-size:.85rem;margin:6px 0 0;text-align:center}
@@ -287,6 +291,28 @@ const item=(r,price)=>{const k=docId(r[0]);return `<div class="item"><a class="o
 // atualiza coração e quantidade onde o carrinho aparece, sem redesenhar a tela
 const mark=k=>{document.querySelectorAll(`[data-quick=wish][data-car="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',wish.has(k)));
   document.querySelectorAll(`[data-qty="${k}"]`).forEach(x=>{x.textContent=units(k).length+'×';x.hidden=!units(k).length})};
+/* listas do próprio site no lugar das nativas do celular; o <select> fica escondido guardando o valor */
+const ddName=s=>s.getAttribute('aria-label')||s.closest('label')?.firstChild.textContent.trim()||'';
+const ddLabel=d=>{const s=d.querySelector('select'),b=d.querySelector(':scope>button'),t=s.selectedOptions[0]?.text||'';b.firstChild.textContent=t;b.setAttribute('aria-label',`${ddName(s)}: ${t}`)};
+const ddClose=(keep)=>document.querySelectorAll('.dd ul').forEach(u=>{if(u.parentNode===keep)return;u.parentNode.firstChild.setAttribute('aria-expanded','false');u.remove()});
+function ddOpen(d,focus){const s=d.querySelector('select'),u=document.createElement('ul');ddClose();u.setAttribute('role','listbox');u.setAttribute('aria-label',ddName(s));
+  u.innerHTML=[...s.options].map(o=>`<li role="presentation"><button type="button" role="option" data-opt="${esc(o.value)}" aria-selected="${o.selected}">${esc(o.text)}</button></li>`).join('');
+  d.append(u);d.firstChild.setAttribute('aria-expanded','true');if(u.getBoundingClientRect().right>innerWidth-8)u.classList.add('end');u.scrollIntoView({block:'nearest'});
+  if(focus)u.querySelector('[aria-selected=true]')?.focus()}
+const ddScan=()=>document.querySelectorAll('select').forEach(s=>{if(s.parentNode.className==='dd')return;const d=document.createElement('span');d.className='dd';
+  d.innerHTML='<button type="button" aria-haspopup="listbox" aria-expanded="false"><span></span></button>';s.before(d);d.append(s);s.hidden=true;ddLabel(d)});
+new MutationObserver(ddScan).observe(document.body,{childList:true,subtree:true});ddScan();
+document.addEventListener('click',e=>{const b=e.target.closest('.dd button');if(!b)return;const d=b.closest('.dd');
+  if(b.parentNode===d)return b.getAttribute('aria-expanded')==='true'?ddClose():ddOpen(d,!e.detail);
+  const s=d.querySelector('select'),changed=s.value!==b.dataset.opt;s.value=b.dataset.opt;ddLabel(d);ddClose();d.firstChild.focus({preventScroll:true});
+  if(changed)s.dispatchEvent(new Event('change',{bubbles:true}))});
+document.addEventListener('pointerdown',e=>ddClose(e.target.closest('.dd')));
+document.addEventListener('focusout',e=>{const d=e.target.closest?.('.dd');if(d&&e.relatedTarget&&!d.contains(e.relatedTarget))ddClose()});
+document.addEventListener('keydown',e=>{const d=e.target.closest?.('.dd');if(!d)return;const u=d.querySelector('ul');
+  if(e.key==='Escape'&&u){e.preventDefault();ddClose();return d.firstChild.focus()}
+  const to={ArrowDown:1,ArrowUp:-1,Home:-99,End:99}[e.key];if(!to)return;e.preventDefault();if(!u)return ddOpen(d,true);
+  const l=[...u.querySelectorAll('button')];l[Math.min(l.length-1,Math.max(0,l.indexOf(e.target)+to))].focus()});
+document.addEventListener('reset',e=>setTimeout(()=>e.target.querySelectorAll('.dd').forEach(ddLabel)));
 const viewToggle=()=>`<div class="tools"><select data-per aria-label="Resultados por página">${PER.map(n=>`<option value="${n}" ${n===perPage?'selected':''}>${n} / pág</option>`).join('')}</select><select data-sort aria-label="Ordenar">${[['','Ordenar'],['year','Mais novos'],['yearold','Mais antigos'],['name','A–Z'],['price','Menor preço'],['pricehigh','Maior preço']].map(([v,t])=>`<option value="${v}" ${v===sort?'selected':''}>${t}</option>`).join('')}</select><div class="seg" role="group" aria-label="Visualização">${[['grid','Grade'],['list','Lista']].map(([v,t])=>`<button data-view="${v}" aria-pressed="${document.body.dataset.view===v}" aria-label="${t}" title="${t}">${icon(v)}</button>`).join('')}</div></div>`;
 /* paginação: barra no fim da lista; enquanto ela não aparece, uma menor flutua */
 const pagerIO=new IntersectionObserver(([e])=>{$('#float').hidden=e.isIntersecting||!$('#float').firstChild});
