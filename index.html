@@ -288,7 +288,7 @@ function sorted(l,{year,name,price}){if(!sort)return l;
 const ask=r=>asks?.get(docId(r[0]));
 const rowKeys={year:r=>r[F.year],name:r=>r[F.name],price:ask};
 // shortcut: menor preço entre os 500 anúncios mais novos; agregar no servidor quando passar disso
-async function loadAsks(){const m=new Map();if(fs)try{for(const a of await ads(listings().orderBy('at','desc').limit(500)))m.set(a.key,Math.min(m.get(a.key)??Infinity,Number(a.price)))}catch(e){console.error(e);say('Não consegui carregar os preços.')}asks=m}
+async function loadAsks(){const m=new Map();if(fs)try{for(const a of await ads(listings().orderBy('at','desc').limit(500)))m.set(a.key,Math.min(m.get(a.key)??Infinity,Number(a.price)))}catch(e){console.error(e);say('Não consegui carregar os preços. Confira a internet e tente de novo.')}asks=m}
 document.addEventListener('change',async e=>{if(!e.target.matches('[data-sort]'))return;sort=e.target.value;page=1;
   if(sort.startsWith('price'))await loadAsks();
   redrawList()});
@@ -308,18 +308,18 @@ function results(){const byPrice=sort.startsWith('price');if(byPrice&&!asks){$('
   let l=sorted(match(),rowKeys);
   if(flt.lot&&!sort){const rank=r=>({sth:0,th:1})[r[F.type]]??2;l=[...l].sort((a,b)=>rank(a)-rank(b))}
   $('#lotinfo').innerHTML=flt.lot&&l.length?lotBox(cat.filter(r=>inLot(r,flt.lot))):'';const units=l.reduce((a,r)=>a+qty(r),0);
-  $('#count').textContent=tab==='gar'?`${plural(l.length,'modelo','modelos')}, ${plural(units,'carrinho','carrinhos')}`:`${plural(l.length,'lançamento','lançamentos')}, você tem ${l.filter(qty).length}`;
+  $('#count').textContent=tab==='gar'?`${plural(l.length,'modelo','modelos')}, ${plural(units,'miniatura','miniaturas')}`:`${plural(l.length,'lançamento','lançamentos')}, você tem ${l.filter(qty).length}`;
   chips();
-  $('#list').innerHTML=paginate(l).map(r=>item(r,byPrice?'<small>a partir de</small>'+brl(ask(r)):null)).join('')+(l.length?'':empty(byPrice?'Nenhum destes carrinhos está à venda':'Nada encontrado','Tire algum filtro ou mude a busca.','<button data-act="clearf">Limpar filtros</button>'))}
+  $('#list').innerHTML=paginate(l).map(r=>item(r,byPrice?'<small>a partir de</small>'+brl(ask(r)):null)).join('')+(l.length?'':empty(byPrice?'Nenhuma destas miniaturas está à venda':'Nada encontrado','Tire algum filtro ou mude a busca.','<button data-act="clearf">Limpar filtros</button>'))}
 let filtersOpen=false;
-const FILTERS={line:v=>LINES[v],year:v=>v,color:v=>Object.keys(COLORS).find(k=>COLORS[k]===v),series:v=>'Série: '+v,designer:v=>'Designer: '+v,type:v=>({th:'Treasure Hunt',sth:'Super Treasure Hunt',chase:'Chase'})[v],lot:v=>'Lote '+v.split(' ')[1]+' de '+v.split(' ')[0],own:v=>({y:'Que tenho',n:'Que não tenho',d:'Repetidos',w:'Lista de desejos'})[v]};
+const FILTERS={line:v=>LINES[v],year:v=>v,color:v=>Object.keys(COLORS).find(k=>COLORS[k]===v),series:v=>'Série: '+v,designer:v=>'Designer: '+v,type:v=>({th:'Treasure Hunt',sth:'Super Treasure Hunt',chase:'Chase'})[v],lot:v=>'Lote '+v.split(' ')[1]+' de '+v.split(' ')[0],own:v=>({y:'Que tenho',n:'Que não tenho',d:'Repetidas',w:'Lista de desejos'})[v]};
 function chips(){if(!$('#chips'))return;const on=Object.keys(FILTERS).filter(k=>flt[k]);$('#nf').textContent=on.length||'';
   $('#chips').innerHTML=on.map(k=>`<button data-unfilter="${k}" aria-label="Tirar o filtro ${esc(FILTERS[k](flt[k]))}">${esc(FILTERS[k](flt[k]))}<span aria-hidden="true">×</span></button>`).join('')+(on.length>1?'<button class="quiet" data-act="clearf">Limpar tudo</button>':'')}
-const dataTools=()=>`<h3>Seus dados</h3><p class="mut">Ficam na sua conta e funcionam em qualquer aparelho.</p><div class="row"><button data-act="backup">Salvar cópia</button><label class="btn">Restaurar<input type="file" id="restore" accept=".json" hidden></label><button data-act="csv">Exportar planilha</button></div>`;
+const dataTools=()=>`<h3>Seus dados</h3><p class="mut">Ficam na sua conta e funcionam em qualquer aparelho.</p><div class="row"><button data-act="backup">Baixar backup</button><label class="btn">Restaurar backup<input type="file" id="restore" accept=".json" hidden></label><button data-act="csv">Exportar planilha</button></div>`;
 function listView(){
-  if(tab==='gar'&&fs&&authReady&&!user){$('#view').innerHTML=empty('Sua garagem fica na sua conta','Entre para guardar seus carrinhos e ver a coleção em qualquer aparelho.','<button class="pri" data-s="login">Entrar com o Google</button>');return}
-  if(tab==='gar'&&user&&!own.size){$('#view').innerHTML=empty('Sua garagem está vazia','Fotografe o verso de uma cartela ou procure o carrinho no catálogo.',`<a class="btn pri" data-link href="escanear">${icon('camera')}Escanear cartela</a><a class="btn" data-link href="./">Ver catálogo</a>`)+dataTools();return}
-  const own_=tab==='gar'?[['d','Só repetidos']]:[['y','Que tenho'],['n','Que não tenho'],['d','Repetidos'],['w','Lista de desejos']];
+  if(tab==='gar'&&fs&&authReady&&!user){$('#view').innerHTML=empty('Sua garagem fica na sua conta','Entre para guardar suas miniaturas e ver a coleção em qualquer aparelho.','<button class="pri" data-s="login">Entrar com o Google</button>');return}
+  if(tab==='gar'&&user&&!own.size){$('#view').innerHTML=empty('Sua garagem está vazia','Fotografe o verso de uma cartela ou procure a miniatura no catálogo.',`<a class="btn pri" data-link href="escanear">${icon('camera')}Escanear cartela</a><a class="btn" data-link href="./">Ver catálogo</a>`)+dataTools();return}
+  const own_=tab==='gar'?[['d','Só repetidas']]:[['y','Que tenho'],['n','Que não tenho'],['d','Repetidas'],['w','Lista de desejos']];
   let paid=0;for(const o of own.values())for(const u of o.units)paid+=u.p||0;
   $('#view').innerHTML=(tab==='gar'?`<h2>Sua garagem</h2><p class="mut">Total pago (onde informado): <b>${brl(paid)}</b></p>`:'<h2 class="sr">Catálogo</h2>')+
   `<div class="search"><input id="q" type="search" placeholder="Nome, código ou cor" aria-label="Pesquisar por nome, código, cor ou série" value="${esc(flt.q)}"><button class="ftoggle" data-act="filters" aria-expanded="${filtersOpen}" aria-controls="filters">${icon('filter')}Filtros <b id="nf"></b></button></div><div id="chips" class="chips"></div>
@@ -339,10 +339,10 @@ function listView(){
   results()}
 
 function scanView(){$('#view').innerHTML=`<h2>Escanear</h2><div class="row"><button data-mode="0" aria-pressed="${!store}">Adicionar</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button></div>
-  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo. Carrinho solto é reconhecido melhor com a leitura por IA.</p>
+  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo. Miniatura solta é reconhecida melhor com a leitura por IA.</p>
   <div class="row"><label class="btn pri">${icon('camera')}Tirar foto<input type="file" accept="image/*" capture="environment" id="cam" hidden></label><label class="btn">${icon('image')}Da galeria<input type="file" accept="image/*" id="gal" hidden></label></div>
   <form id="code" class="row"><input id="codein" placeholder="Número da cartela ou nome" aria-label="Número ou nome"><button style="flex:none" aria-label="Buscar" title="Buscar">${icon('search')}</button></form><div id="res"></div>
-  <details><summary>Leitura por IA (opcional)</summary><p class="mut">Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa o carrinho solto. A chave fica só neste aparelho e a foto é enviada ao Google.</p>
+  <details><summary>Leitura por IA (opcional)</summary><p class="mut">Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica só neste aparelho e a foto é enviada ao Google.</p>
   <form id="ai" class="row"><input id="key" type="password" placeholder="Chave da API" aria-label="Chave da API" value="${esc(pref('key'))}"><input id="model" aria-label="Modelo" value="${esc(pref('model')||'gemini-flash-latest')}"><button>Salvar chave</button></form></details>`;
   if(found)showFound()}
 function showFound(){const el=$('#res');if(!el)return;if(!found.length){el.innerHTML='<p>Não encontrei no catálogo. Tente outra foto mais de perto ou digite o código.</p>';return}
@@ -399,8 +399,8 @@ function carView(key){const r=byId.get(key),u_=units(key);
   const rows=[['Ano',r[F.year]],['Categoria',LINES[r[F.line]]],['Série',r[F.series]],['Nº na série',r[F.sno]],['Nº no ano',r[F.col]],['Cor',r[F.color]],['Código',r[F.toy]],['Designer',r[F.designer]],['Raridade',badge(r)]].filter(x=>x[1]);
   $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="carcols"><div class="media"><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}</div><div class="info"><h2>${esc(r[F.name])} ${first(r)}</h2>
   <button id="buyjump" class="buy" data-act="tooffers" hidden></button>
-  <div class="actions"><button class="pri" data-act="add">${icon('add')}${u_.length?'Adicionar repetido':'Adicionar à coleção'}</button><button data-act="wish" aria-pressed="${wish.has(key)}">${icon('heart')}${wish.has(key)?'Nos desejos':'Lista de desejos'}</button><button data-act="share">${icon('share')}Compartilhar</button></div>
-  ${u_.length?`<div class="owned"><p class="has"><b>${u_.length===1?'Você tem 1 na garagem':`Você tem ${u_.length} na garagem`}</b></p>`+u_.map((u,i)=>`<div class="unit"><label>Pago (R$)<input inputmode="decimal" data-paid="${i}" placeholder="opcional" value="${u.p==null?'':String(u.p).replace('.',',')}"></label><button data-s="sell" data-i="${i}">${u.l?'Ver anúncio':'Anunciar'}</button><button data-sell="${i}">Vendi</button><button data-del="${i}" aria-label="Remover unidade ${i+1} da garagem" title="Remover">${icon('trash')}</button></div>`).join('')+'</div>':''}
+  <div class="actions"><button class="pri" data-act="add">${icon('add')}${u_.length?'Adicionar outra':'Adicionar à coleção'}</button><button data-act="wish" aria-pressed="${wish.has(key)}">${icon('heart')}${wish.has(key)?'Nos desejos':'Lista de desejos'}</button><button data-act="share">${icon('share')}Compartilhar</button></div>
+  ${u_.length?`<div class="owned"><p class="has"><b>${u_.length===1?'Você tem 1 na garagem':`Você tem ${u_.length} na garagem`}</b></p>`+u_.map((u,i)=>`<div class="unit"><label>Pago (R$)<input inputmode="decimal" data-paid="${i}" placeholder="opcional" value="${u.p==null?'':String(u.p).replace('.',',')}"></label><button data-s="sell" data-i="${i}">${u.l?'Ver anúncio':'Anunciar'}</button><button data-sell="${i}">Marcar como vendida</button><button data-del="${i}" aria-label="Remover unidade ${i+1} da garagem" title="Remover">${icon('trash')}</button></div>`).join('')+'</div>':''}
   <div id="sell"></div>${can.photo()?`<div class="row"><label class="btn">${icon('camera')}${photos.has(key)?'Trocar foto':'Usar minha foto'}<input type="file" accept="image/*" id="own" hidden></label></div>`:''}
   <h3>Ficha técnica</h3><dl id="specs">${rows.map(x=>`<dt>${x[0]}</dt><dd>${x[0]==='Cor'?dot(r)+' '+esc(corPt(x[1])):esc(x[1])}</dd>`).join('')}</dl><div id="about"></div></div></div>
   <h3 id="forsale">À venda</h3><div id="offers"><p class="mut">Carregando…</p></div><h3>Histórico de preços de venda</h3><div id="hist"><p class="mut">Carregando…</p></div></div>`;
@@ -410,14 +410,14 @@ async function moreDetails(key){const r=byId.get(key);let d;try{d=await loadDeta
   const specs=$('#specs');if(tab!=='car'||handle!==key||!specs||specs.dataset.done)return;specs.dataset.done=1;
   const [debut,text,title,translated]=d.c[r[F.cast]]||[],[base_,wheels,land,tires]=d.v[r[0]]||[];
   const k=debut&&docId(debut),f=k&&byId.get(k);
-  const rows=[['Primeira versão',k===key?'É este carrinho':f?`<a data-link href="${esc(k)}">${esc(f[F.name])}${f[F.year]?` (${esc(f[F.year])})`:''}</a>`:''],['Material da base',esc(base_)],['Tipo de roda',esc(wheels)],['Pneu',esc(tires)],['Fabricado em',esc(land)]];
+  const rows=[['Primeira versão',k===key?'É esta miniatura':f?`<a data-link href="${esc(k)}">${esc(f[F.name])}${f[F.year]?` (${esc(f[F.year])})`:''}</a>`:''],['Material da base',esc(base_)],['Tipo de roda',esc(wheels)],['Pneu',esc(tires)],['Fabricado em',esc(land)]];
   if(r[F.lot])rows.unshift(['Lote',[...r[F.lot]].map(l=>`<button class="lotbtn" data-lot="${esc(r[F.year]+' '+l)}">${l}</button>`).join('')]);
   specs.insertAdjacentHTML('beforeend',rows.filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join(''));
   if(text)$('#about').innerHTML=`<details class="aboutbox"><summary>Sobre o modelo</summary><p class="about">${esc(text)}</p><p class="mut">${translated?'Tradução automática':'Texto original em inglês'}. Fonte: <a href="https://hotwheels.fandom.com/wiki/${encodeURIComponent(String(title).replace(/ /g,'_'))}" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA).</p></details>`}
 // uma linha por dia (média), como no mercado da Steam
 function daily(points){const d=new Map();for(const x of points){const k=new Date(x.at).setHours(0,0,0,0);(d.get(k)||d.set(k,[]).get(k)).push(x.price)}
   return [...d].sort((a,b)=>a[0]-b[0]).map(([at,l])=>({at,price:l.reduce((a,v)=>a+v,0)/l.length,n:l.length}))}
-function historyHtml(points){if(!points.length)return '<p class="mut">Ainda não há vendas registradas deste carrinho.</p>';
+function historyHtml(points){if(!points.length)return '<p class="mut">Ainda não há preço de venda desta miniatura.</p>';
   const d=daily(points),v=points.map(x=>x.price),max=Math.max(...v)*1.1,t0=d[0].at,span=d.at(-1).at-t0;
   const x=a=>span?64+(a-t0)/span*280:204,y=p=>150-p/max*130;
   return `<div class="stats"><p><b>${brl(v.reduce((a,b)=>a+b,0)/v.length)}</b>preço médio</p><p><b>${brl(Math.min(...v))}</b>menor</p><p><b>${brl(Math.max(...v))}</b>maior</p><p><b>${v.length}</b>venda${v.length>1?'s':''}</p></div>
@@ -435,7 +435,7 @@ function soldView(){const l=[...sales].sort((a,b)=>a.date-b.date);const sum=f=>l
     chart=`<svg class="chart" viewBox="0 0 360 190" role="img" aria-label="Preço pago e preço de venda ao longo do tempo"><text x="4" y="24">${brl(max)}</text><text x="4" y="163">0</text>${line(s=>s.paid,'var(--mut)','stroke-dasharray="5 4"')}${line(s=>s.price,'var(--brand)','')}<text x="48" y="182">${day(l[0].date)}</text><text x="342" y="182" text-anchor="end">${day(l.at(-1).date)}</text></svg><p class="mut">Linha cheia: venda. Linha tracejada: pago.</p>`}
   $('#view').innerHTML=l.length?`<h2>Suas vendas</h2><div class="stats"><p>Vendido<b>${brl(sum(s=>s.price))}</b></p><p>Lucro onde há valor pago<b class="${gain<0?'hasnt':'has'}">${brl(gain)}${cost?` (${Math.round(gain/cost*100)}%)`:''}</b></p></div>${chart}`+
     l.reverse().map(s=>`<div class="sale"><b>${esc(s.name)}</b><small>${day(s.date)}. Pago ${brl(s.paid)}, vendido ${brl(s.price)}</small> ${s.paid!=null?`<span class="${s.price<s.paid?'hasnt':'has'}">${s.price<s.paid?'Desvalorizou':s.price>s.paid?'Valorizou':'Mesmo valor'} ${s.paid?Math.round((s.price-s.paid)/s.paid*100)+'%':''}</span>`:''}<br><button data-undo="${esc(s.id)}">Desfazer venda</button></div>`).join('')
-    :empty('Nenhuma venda ainda','Abra um carrinho da sua garagem e toque em Vendi. Aqui aparecem seus lucros e o histórico.','<a class="btn pri" data-link href="garagem">Ir para a garagem</a>')}
+    :empty('Nenhuma venda ainda','Abra uma miniatura da sua garagem e toque em Marcar como vendida. Aqui aparecem seus lucros e o histórico.','<a class="btn pri" data-link href="garagem">Ir para a garagem</a>')}
 
 function render(){pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'Garagem 1:64';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
   $('#view').className=['scan','sold','edit'].includes(tab)?'narrow':'';
@@ -453,7 +453,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed==
   if(t.dataset.view){setView(t.dataset.view);try{localStorage.setItem('view',t.dataset.view)}catch{}document.querySelectorAll('[data-view]').forEach(b=>b!==document.body&&b.setAttribute('aria-pressed',b.dataset.view===t.dataset.view))}
   else if(t.dataset.quick){const c=t.dataset.car,n=units(c).length;
     if(t.dataset.quick==='wish'){if(change(c,()=>wish.has(c)?wish.delete(c):wish.add(c))){mark(c);say(wish.has(c)?'Entrou na lista de desejos.':'Saiu da lista de desejos.')}}
-    else if(need()&&(!n||confirm(`Você já tem ${n}. Adicionar repetido?`))&&add(c)){mark(c);say('Adicionado à coleção.')}}
+    else if(need()&&(!n||confirm(`Você já tem ${n}. Adicionar outra?`))&&add(c)){mark(c);say('Adicionado à coleção.')}}
   else if(a==='share')share();
   else if(a==='skip')$('#main').focus();
   else if(a==='back')history.state?.in?history.back():go('');
@@ -472,7 +472,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed==
   else if(a==='csv')csv();
   else if(a==='update'){t.disabled=true;say('Procurando novidades…');try{const before=new Set(byId.keys());await loadCatalog(true);render();say(`Catálogo ${version}: ${[...byId.keys()].filter(x=>!before.has(x)).length} lançamentos novos.`)}catch{say('Não consegui atualizar. Confira a internet.');t.disabled=false}}
   else if(t.dataset.del){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Confirmar?';return}const u=[...units(k)],[gone]=u.splice(+t.dataset.del,1);if(change(k,()=>setUnits(k,u),b=>gone.l&&dropListing(b,gone.l))){render()}}
-  else if(t.dataset.sell){$('#sell').innerHTML=`<form class="row" data-unit="${+t.dataset.sell}" id="sf"><input id="price" inputmode="decimal" required placeholder="Vendido por R$" aria-label="Preço de venda"><select id="cond" aria-label="Estado do carrinho">${condOptions()}</select><button class="pri">Confirmar venda</button></form><label><input type="checkbox" id="pub" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>`;$('#price').focus()}
+  else if(t.dataset.sell){$('#sell').innerHTML=`<form class="row" data-unit="${+t.dataset.sell}" id="sf"><input id="price" inputmode="decimal" required placeholder="Vendido por R$" aria-label="Preço de venda"><select id="cond" aria-label="Estado da miniatura">${condOptions()}</select><button class="pri">Confirmar venda</button></form><label><input type="checkbox" id="pub" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>`;$('#price').focus()}
   else if(t.dataset.undo){const sl=sales.find(x=>x.id===t.dataset.undo);t.disabled=true;
     if(change(sl.key,()=>{setUnits(sl.key,[...units(sl.key),{p:sl.paid,d:Date.now()}]);sales=sales.filter(x=>x!==sl)},b=>{b.delete(mine().collection('sales').doc(sl.id));if(sl.h)b.delete(fs.collection('history').doc(sl.id))}))soldView()}
 });
@@ -486,11 +486,11 @@ document.addEventListener('change',async e=>{const t=e.target,file=t.files?.[0],
   if(t.dataset.f&&!TYPED.includes(t.dataset.f)){flt[t.dataset.f]=t.value;if(t.dataset.f==='line'||t.dataset.f==='year')flt.series='';page=1;listView()}
   else if(t.dataset.paid){const u=units(k).map(x=>({...x}));u[+t.dataset.paid].p=money(t.value);if(change(k,()=>setUnits(k,u)))say('Valor salvo.')}
   else if((t.id==='cam'||t.id==='gal')&&file){t.value='';found=null;readPhoto(file)}
-  else if(t.id==='own'&&file){try{const url=await shrink(file,480);if(change(k,()=>{if(!units(k).length)wish.add(k);photos.set(k,url)})){render()}}catch{say('Não consegui abrir essa imagem.')}}
+  else if(t.id==='own'&&file){try{const url=await shrink(file,480);if(change(k,()=>{if(!units(k).length)wish.add(k);photos.set(k,url)})){render()}}catch{say('Não consegui abrir essa imagem. Tente uma foto em JPG ou PNG.')}}
   else if(t.id==='restore'&&file){t.value='';try{const d=JSON.parse(await file.text());
       if(![d.own,d.sales,d.photos,d.wish].every(Array.isArray))throw 0;
-      if(!need()||!confirm('Juntar a cópia com os dados da sua conta?'))return;
-      restore(d);render();say('Cópia restaurada.')}catch{say('Esse arquivo não é uma cópia válida do app.')}}});
+      if(!need()||!confirm('Juntar o backup com os dados da sua conta?'))return;
+      restore(d);render();say('Backup restaurado.')}catch{say('Esse arquivo não é um backup válido do app.')}}});
 document.addEventListener('input',e=>{const f=e.target.id==='q'?'q':TYPED.includes(e.target.dataset.f)?e.target.dataset.f:'';if(f){flt[f]=e.target.value;page=1;clearTimeout(results.t);results.t=setTimeout(()=>$('#list')&&results(),200)}});
 
 const setView=v=>document.body.dataset.view=v==='list'?'list':'grid';

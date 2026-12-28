@@ -274,7 +274,7 @@ function drawAds() {
   if (!$('#ads')) return;
   const w = norm(mq).split(/\s+/).filter(Boolean);
   const l = market.filter(a => (!mcond || a.cond === mcond) && w.every(x => norm(a.name + ' ' + (byId.get(a.key)?.s || '')).includes(x)));
-  $('#ads').innerHTML = l.length ? paginate(sorted(l.map(a => ({ ...a, price: Number(a.price) })), adKeys)).map(adCard).join('') : (paginate([]), market.length ? empty('Nenhum anúncio encontrado', 'Mude a busca ou o estado do carrinho.') : empty('Ainda não há anúncios', 'Seja o primeiro: abra um carrinho da sua garagem e toque em Anunciar.', '<a class="btn pri" data-link href="garagem">Ir para a garagem</a>'));
+  $('#ads').innerHTML = l.length ? paginate(sorted(l.map(a => ({ ...a, price: Number(a.price) })), adKeys)).map(adCard).join('') : (paginate([]), market.length ? empty('Nenhum anúncio encontrado', 'Mude a busca ou o estado da miniatura.') : empty('Ainda não há anúncios', 'Seja o primeiro: abra uma miniatura da sua garagem e toque em Anunciar.', '<a class="btn pri" data-link href="garagem">Ir para a garagem</a>'));
 }
 // quem está vendendo este carrinho
 let offerData = { list: [], who: new Map(), cond: '', sort: 'low' };
@@ -286,9 +286,9 @@ async function offers(key) {
     const who = new Map(await Promise.all([...new Set(l.map(a => a.seller))].map(async id => [id, (await fs.collection('profiles').doc(id).get()).data() || {}])));
     if (!here()) return;
     offerData = { list: l.map(a => ({ ...a, price: Number(a.price) })), who, cond: '', sort: 'low' };
-    if (!l.length) { $('#offers').innerHTML = '<p class="mut">Ninguém está vendendo este carrinho agora.</p>'; return; }
+    if (!l.length) { $('#offers').innerHTML = '<p class="mut">Nenhum anúncio desta miniatura. Coloque na lista de desejos para achar depois.</p>'; return; }
     const v = offerData.list.map(a => a.price);
-    $('#buyjump').innerHTML = `<span><small>A partir de</small><b>${brl(Math.min(...v))}</b></span><em>Ver ${plural(v.length, 'oferta', 'ofertas')}</em>`;
+    $('#buyjump').innerHTML = `<span><small>A partir de</small><b>${brl(Math.min(...v))}</b></span><em>Ver ${plural(v.length, 'anúncio', 'anúncios')}</em>`;
     $('#buyjump').hidden = false;
     $('#offers').innerHTML = `<div class="stats"><p><b>${brl(Math.min(...v))}</b>menor preço</p><p><b>${brl(v.reduce((a, b) => a + b, 0) / v.length)}</b>preço médio</p><p><b>${brl(Math.max(...v))}</b>maior preço</p></div>
       <div class="row"><select id="ofcond" aria-label="Estado">${opts(CONDS.map(c => [c, c]), '', 'Qualquer estado')}</select><select id="ofsort" aria-label="Ordem"><option value="low">Menor preço</option><option value="high">Maior preço</option><option value="new">Mais recentes</option></select></div><div id="ofrows"></div>`;
@@ -329,7 +329,7 @@ function sellForm(k, i) {
   if (u.l) return openAd(u.l);
   if (!profile?.username || !phone) { go('editar-perfil'); return say('Complete seu perfil com WhatsApp antes de anunciar.'); }
   $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
-    <label>Estado do carrinho<select name="cond">${condOptions()}</select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
+    <label>Estado da miniatura<select name="cond">${condOptions()}</select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
     <label class="btn">${icon('camera')}Suas fotos (até ${MAXPICS})<input type="file" accept="image/*" multiple id="adpics" hidden></label><div id="picks" class="picks"></div>
     <p class="mut">Fotos do item real vendem mais. Sem elas, o anúncio mostra a imagem da wiki.</p><button class="pri">Publicar anúncio</button></form>`;
   picks = [];
@@ -344,9 +344,9 @@ async function openAd(id) {
     const p = (await fs.collection('profiles').doc(l.seller).get()).data() || {};
     const own_ = user?.uid === l.seller;
     dialog(`<div class="shot">${l.img?.startsWith('data:image/') ? `<img class="big" src="${esc(l.img)}" alt="">` : pic(carOf(l), 800, 'big')}</div><div><h2>${esc(l.name)}</h2>
-      <p class="price">${brl(Number(l.price))}</p><p><span class="tag">${esc(l.cond)}</span> ${esc(l.note)}</p>${own_ ? '' : `<div class="row">${cartButton(id, 'pri')}</div>`}${picCount(l) ? `<div class="row"><button data-s="photos" data-id="${esc(id)}">${icon('image')}Ver fotos (${picCount(l)})</button></div>` : ''}${byId.has(l.key) ? `<p><a data-link href="${esc(l.key)}">Ver ficha e outros anúncios deste carrinho</a></p>` : ''}<div class="seller">${avatar(p.photo)}<div><b>${esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div></div>` +
+      <p class="price">${brl(Number(l.price))}</p><p><span class="tag">${esc(l.cond)}</span> ${esc(l.note)}</p>${own_ ? '' : `<div class="row">${cartButton(id, 'pri')}</div>`}${picCount(l) ? `<div class="row"><button data-s="photos" data-id="${esc(id)}">${icon('image')}Ver fotos (${picCount(l)})</button></div>` : ''}${byId.has(l.key) ? `<p><a data-link href="${esc(l.key)}">Ver ficha e outros anúncios desta miniatura</a></p>` : ''}<div class="seller">${avatar(p.photo)}<div><b>${esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div></div>` +
       (own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
-        <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}" data-cond="${esc(l.cond)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar vendido</button></form><label><input type="checkbox" id="pubad" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>
+        <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}" data-cond="${esc(l.cond)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar como vendida</button></form><label><input type="checkbox" id="pubad" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>
         <div class="row"><label class="btn">${icon('camera')}Trocar fotos<input type="file" accept="image/*" multiple id="repics" data-id="${esc(id)}" hidden></label><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
       : `<div class="row"><button data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button class="quiet" data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
@@ -359,8 +359,8 @@ function drawProfile() {
   const shelfAll = sorted(cars, { year: x => x[0][F.year], name: x => x[0][F.name], price: x => ask(x[0]) });
   // só a aba aberta é paginada e desenhada
   const onShelf = !$('#shelf').hidden, shown = paginate(onShelf ? shelfAll : sale), shelfList = onShelf ? shown : [];
-  $('#sale').innerHTML = onShelf ? '' : shown.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. <a data-link href="garagem">Abra um carrinho da garagem</a> e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`;
-  $('#shelf').innerHTML = shelfList.map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${byPrice ? `<span class="price"><small>a partir de</small>${brl(ask(r))}</span>` : ''}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${byPrice && cars.length ? 'Nenhum destes carrinhos está à venda.' : own_ ? 'Sua garagem está vazia.' : 'Nenhum carrinho na coleção ainda.'}</p>`;
+  $('#sale').innerHTML = onShelf ? '' : shown.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. <a data-link href="garagem">Abra uma miniatura da garagem</a> e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`;
+  $('#shelf').innerHTML = shelfList.map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${byPrice ? `<span class="price"><small>a partir de</small>${brl(ask(r))}</span>` : ''}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${byPrice && cars.length ? 'Nenhuma destas miniaturas está à venda.' : own_ ? 'Sua garagem está vazia.' : 'Nenhuma miniatura na coleção ainda.'}</p>`;
 }
 async function userView(name) {
   const here = () => tab === 'user' && handle === name;
@@ -424,7 +424,7 @@ function editView() {
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
   newPhoto = null;
   view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}<form id="pf" class="stack">
-    <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">Usar a do Google</button></div>
+    <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">Usar foto do Google</button></div>
     <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" ${p.username ? 'disabled' : ''}></span></label>
     <p class="mut">${p.username ? 'O nome de usuário não pode ser mudado.' : '3 a 20 letras minúsculas, números, - ou _. Não dá para mudar depois.'}</p>
     <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
@@ -450,13 +450,13 @@ document.addEventListener('change', async e => {
     c.width = c.height = 256;
     c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
     pickPhoto(c.toDataURL('image/jpeg', .85));
-  } catch { say('Não consegui abrir essa imagem.'); }
+  } catch { say('Não consegui abrir essa imagem. Tente uma foto em JPG ou PNG.'); }
 });
 
 async function saveProfile(f) {
   const isNew = !profile?.username, username = isNew ? f.username.value.trim().toLowerCase() : profile.username;
   const ddd = f.ddd.value.replace(/\D/g, ''), cel = f.cel.value.replace(/\D/g, '');
-  if (isNew && (!NAME.test(username) || RESERVED.includes(username) || byId.has(username))) return say('Esse nome de usuário não vale. Use 3 a 20 letras minúsculas, números, - ou _.');
+  if (isNew && (!NAME.test(username) || RESERVED.includes(username) || byId.has(username))) return say('Use de 3 a 20 caracteres: letras minúsculas, números, - ou _.');
   if ((ddd || cel) && !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
   if (f.city.value.trim() && !f.city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
   const next = { username, name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
@@ -568,7 +568,7 @@ document.addEventListener('submit', async e => {
   e.preventDefault(); if (!need()) return;
   if (f.id === 'roleform') {
     const email = f.email.value.trim().toLowerCase(), level = f.level.value;
-    if (!/^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/.test(email)) return say('Confira o e-mail.');
+    if (!/^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/.test(email)) return say('Confira o e-mail. Exemplo: nome@gmail.com.');
     fs.collection('roles').doc(email).set({ role: level }).then(() => { f.reset(); teamList(); say('Função salva. Vale quando a pessoa abrir o site de novo.'); }, failed);
     return;
   }
@@ -584,7 +584,7 @@ document.addEventListener('submit', async e => {
     listings().doc(f.dataset.id).update({ price }).then(() => { $('#dlg').close(); render(); say('Preço alterado.'); }, failed);
   } else {
     const { id, k } = f.dataset, list = units(k).map(x => ({ ...x })), n = list.findIndex(x => x.l === id);
-    if (n < 0) return say('Este carrinho não está mais na sua garagem. Remova o anúncio.');
+    if (n < 0) return say('Esta miniatura não está mais na sua garagem. Remova o anúncio.');
     const [gone] = list.splice(n, 1);
     const sale = { id: fs.collection('history').doc().id, key: k, name: byId.get(k)?.[F.name] || k, paid: gone.p, price, date: now(), cond: f.dataset.cond, h: $('#pubad').checked && price < 1000000 };
     if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); if (sale.h) publish(b, sale); dropListing(b, id); })) { $('#dlg').close(); render(); say('Venda registrada.'); }
