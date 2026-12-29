@@ -145,7 +145,7 @@ async function checkout() {
       const phone_ = (await fs.collection('contacts').doc(g.seller).get()).data()?.whatsapp, way = shipping.get(g.seller) || 'pac';
       const q = freight(cep.length === 8 ? cep : '00000000', g.items.length)[way];
       const sum = g.items.reduce((a, l) => a + l.price, 0) + q[1];
-      const text = `Olá! Quero comprar na Garagem 1:64:\n${g.items.map(l => `- ${l.name} (${l.cond}): ${brl(l.price)}`).join('\n')}\n${q[0]}${q[1] ? `, frete estimado ${brl(q[1])}, CEP ${cep}` : ''}\nTotal estimado: ${brl(sum)}`;
+      const text = `Olá! Quero comprar na G164:\n${g.items.map(l => `- ${l.name} (${l.cond}): ${brl(l.price)}`).join('\n')}\n${q[0]}${q[1] ? `, frete estimado ${brl(q[1])}, CEP ${cep}` : ''}\nTotal estimado: ${brl(sum)}`;
       return `<div class="line"><div><b>${esc(g.p.name || 'Vendedor')}</b><small>${g.items.length} ${g.items.length > 1 ? 'itens' : 'item'}, ${brl(sum)}</small></div>${phone_ ? `<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${esc(phone_.replace(/\D/g, ''))}?text=${encodeURIComponent(text)}">${icon('chat')}Enviar pedido</a>` : '<span class="mut">Sem WhatsApp cadastrado</span>'}</div>`;
     }));
     dialog(`<h2>Fechar compra</h2><p>O pagamento dentro do site ainda não existe. Envie o pedido a cada vendedor para combinar pagamento e envio.</p>${rows.join('')}`);
@@ -225,7 +225,7 @@ function startCloud() {
     loaded = false; showMe();
     if (!u) { authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
-    const redraw = () => { if (!$('#dlg').open && !$('#sell')?.firstChild && !['scan', 'edit', 'user'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
+    const redraw = () => { if (!$('#dlg').open && !$('#sell')?.firstChild && !['home', 'scan', 'edit', 'user'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
     try {
       profile = (await fs.collection('profiles').doc(u.uid).get()).data() || null;
       phone = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp || '';
@@ -371,7 +371,7 @@ async function userView(name) {
   try {
     const n = NAME.test(name) ? await fs.collection('usernames').doc(name).get() : null;
     if (!here()) return;
-    if (!n?.exists) { view.innerHTML = '<h2>Página não encontrada</h2><p>Não existe usuário com esse endereço. <a href="./" data-link>Ir para o catálogo</a>.</p>'; return; }
+    if (!n?.exists) { view.innerHTML = '<h2>Página não encontrada</h2><p>Não existe usuário com esse endereço. <a href="catalogo" data-link>Ir para o catálogo</a>.</p>'; return; }
     const uid = n.data().uid;
     const p = (await fs.collection('profiles').doc(uid).get()).data() || {};
     const l = await ads(listings().where('seller', '==', uid).limit(100));
@@ -415,15 +415,63 @@ async function suggest(input) {
   } catch (e) { console.error(e); box.innerHTML = '<p class="mut">Não consegui carregar as cidades. Confira a internet.</p>'; }
 }
 
+/* ---------- página inicial: slides (Firestore) e vistos recentemente (neste aparelho) ---------- */
+const SLOTS = ['1', '2', '3', '4', '5'], MAXSLIDE = 700000; // o mesmo limite das regras
+let slides = null; // [{n, img, alt}]
+async function loadSlides() {
+  if (!fs) return [];
+  if (!slides) slides = (await fs.collection('slides').get()).docs.map(d => ({ ...d.data(), n: d.id }))
+    .filter(x => SLOTS.includes(x.n) && String(x.img).startsWith('data:image/jpeg;base64,')).sort((a, b) => a.n - b.n);
+  return slides;
+}
+const goSlide = i => { const t = $('#track'); t.scrollTo({ left: i * t.clientWidth, behavior: 'smooth' }); };
+async function drawSlides() {
+  let l = [];
+  try { l = await loadSlides(); } catch (e) { console.error(e); }
+  const el = $('#slider');
+  if (tab !== 'home' || !el || !l.length) return;
+  el.innerHTML = `<div id="track" tabindex="0" aria-label="Destaques">${l.map((x, i) => `<img src="${esc(x.img)}" alt="${esc(x.alt || `Destaque ${i + 1}`)}">`).join('')}</div>${l.length > 1 ? `<div class="dots">${l.map((x, i) => `<button data-s="slide" data-i="${i}" aria-label="Slide ${i + 1}" aria-current="${!i}"></button>`).join('')}</div>` : ''}`;
+  $('#track').addEventListener('scroll', e => { const i = Math.round(e.target.scrollLeft / e.target.clientWidth); el.querySelectorAll('.dots button').forEach((b, n) => b.setAttribute('aria-current', n === i)); }, { passive: true });
+}
+function homeView() {
+  const seen = recent().filter(k => byId.has(k)).slice(0, 6);
+  $('#view').innerHTML = `<h2 class="sr">Início</h2><div id="slider"><div class="banner"><p>Identifique, guarde e venda suas miniaturas</p><a class="btn" data-link href="escanear">${icon('camera')}Escanear cartela</a></div></div>
+    <div class="shead"><div><h2>Vistos recentemente</h2><p class="mut">As últimas miniaturas que você abriu</p></div><a data-link href="catalogo">Ver catálogo ›</a></div>
+    ${seen.length ? `<div class="seen">${seen.map(k => { const r = byId.get(k); return `<a data-link href="${esc(k)}"><span class="th">${pic(r, 800)}</span><b>${esc(r[F.name])}</b></a>`; }).join('')}</div>` : '<p class="mut">Abra uma miniatura no catálogo e ela aparece aqui.</p>'}`;
+  drawSlides();
+}
+async function slideAdmin() {
+  let l;
+  try { slides = null; l = await loadSlides(); }
+  catch (e) { console.error(e); if ($('#slides')) $('#slides').innerHTML = '<p>Não consegui ler os slides. Publique as regras novas no Firebase e abra de novo.</p>'; return; }
+  if (!$('#slides')) return;
+  $('#slides').innerHTML = SLOTS.map(n => { const x = l.find(s => s.n === n);
+    return `<div class="slot"><b>Slide ${n}</b>${x ? `<img src="${esc(x.img)}" alt="">` : '<p class="mut">Vazio</p>'}<input data-alt="${n}" maxlength="120" placeholder="Descrição da imagem" aria-label="Descrição da imagem do slide ${n}" value="${esc(x?.alt || '')}">
+      <div class="row"><label class="btn">${icon('image')}${x ? 'Trocar imagem' : 'Escolher imagem'}<input type="file" accept="image/*" data-slide="${n}" hidden></label>${x ? `<button data-s="unslide" data-n="${n}">Remover</button>` : ''}</div></div>`; }).join('');
+}
+document.addEventListener('change', async e => {
+  const t = e.target, n = t.dataset?.slide || t.dataset?.alt;
+  if (!n || !SLOTS.includes(n)) return;
+  const doc = fs.collection('slides').doc(n), alt = $(`[data-alt="${n}"]`).value.trim();
+  if (t.dataset.alt) { if (slides?.some(x => x.n === n)) doc.set({ alt }, { merge: true }).then(() => say('Descrição salva.'), failed); return; }
+  const file = t.files[0];
+  if (!file) return;
+  let img;
+  try { img = await shrink(file, 1600); if (img.length > MAXSLIDE) img = await shrink(file, 1000); }
+  catch { return say('Não consegui abrir essa imagem. Tente uma foto JPG ou PNG.'); }
+  if (img.length > MAXSLIDE) return say('Essa imagem é pesada demais. Tente outra.');
+  doc.set({ img, alt }).then(() => { say(`Slide ${n} salvo.`); slideAdmin(); }, failed);
+});
+
 /* tudo que é de administração fica aqui; as regras do Firestore é que protegem os dados */
 function adminView() {
   const view = $('#view');
   if (fs && !authReady) { view.innerHTML = '<p role="status">Carregando…</p>'; return; }
-  if (!can.moderate()) { view.innerHTML = empty('Área restrita', 'Só moderadores e o administrador entram aqui.', '<a class="btn pri" data-link href="./">Ver catálogo</a>'); return; }
+  if (!can.moderate()) { view.innerHTML = empty('Área restrita', 'Só moderadores e o administrador entram aqui.', '<a class="btn pri" data-link href="catalogo">Ver catálogo</a>'); return; }
   view.innerHTML = `<h2>Administração</h2><h3>Catálogo</h3><p class="mut">Versão ${esc(version)}. O site atualiza sozinho toda semana. O botão busca neste aparelho a versão mais recente já publicada.</p><div class="row"><button data-act="update">Atualizar catálogo</button></div>
-    <h3>Denúncias</h3><div id="reports"></div>${role === 'admin' ? `<h3>Equipe</h3><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
+    ${role === 'admin' ? '<h3>Slides da página inicial</h3><p class="mut">Até 5 imagens deitadas, de preferência 1600 × 600. Aparecem para todos.</p><div id="slides"><p class="mut">Carregando…</p></div>' : ''}<h3>Denúncias</h3><div id="reports"></div>${role === 'admin' ? `<h3>Equipe</h3><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
     <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}`;
-  if (role === 'admin') teamList();
+  if (role === 'admin') { slideAdmin(); teamList(); }
   reportList();
 }
 
@@ -567,6 +615,8 @@ document.addEventListener('click', async e => {
     const list = units(k).map(x => { if (x.l !== id) return x; const { l, ...rest } = x; return rest; });
     if (change(k, () => setUnits(k, list), b => dropListing(b, id))) { $('#dlg').close(); render(); }
   }
+  else if (s === 'slide') goSlide(+t.dataset.i);
+  else if (s === 'unslide' && confirm(`Remover o slide ${t.dataset.n}?`)) fs.collection('slides').doc(t.dataset.n).delete().then(slideAdmin, failed);
   else if (s === 'unrole') fs.collection('roles').doc(t.dataset.e).delete().then(teamList, failed);
   else if (s === 'dismiss') fs.collection('reports').doc(id).delete().then(reportList, failed);
   else if (s === 'modremove' && confirm('Remover este anúncio de outra pessoa?')) (() => { const b = fs.batch(); dropListing(b, id); return b.commit(); })().then(() => { $('#dlg').close(); render(); say('Anúncio removido.'); }, failed);

@@ -106,6 +106,14 @@ service cloud.firestore {
       allow delete: if signed() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/sales/$(id))
         && !existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/sales/$(id));
     }
+    // slides da página inicial: todos veem, só o administrador troca
+    match /slides/{n} {
+      allow read: if true;
+      allow create, update: if isAdmin() && n in ['1', '2', '3', '4', '5']
+        && request.resource.data.keys().hasOnly(['img', 'alt']) && text(request.resource.data.alt, 120)
+        && text(request.resource.data.img, 700000) && request.resource.data.img.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]*');
+      allow delete: if isAdmin();
+    }
     // denúncias: lidas pela moderação
     match /reports/{id} {
       allow create: if signed() && request.resource.data.by == request.auth.uid

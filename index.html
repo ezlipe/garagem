@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff"><base href="/garagem/"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
-<title>Garagem 1:64</title>
+<title>G164</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap">
 <style>
 /* loja clara: fundo branco, fotos sem moldura pesada, filtros ao lado no computador */
@@ -144,7 +144,17 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}dt{color:var(--mut)}
 #anonbar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:var(--well);border-bottom:1px solid var(--line);padding:10px 16px}#anonbar[hidden]{display:none}#anonbar p{margin:0;font-size:.9rem;flex:1 1 220px;max-width:640px}#anonbar button{flex:none}
 body.anon :is(.acts,.qty,[data-facet=own],[data-act=add],[data-act=wish]){display:none}body.anon .actions [data-act=share]{grid-column:1/-1}
 #ai input{flex:1 1 100%}
+#hs{display:flex;order:3;flex:1 0 100%;margin-bottom:10px;background:var(--well);border-radius:12px}#hs input{flex:1;min-width:0;border:0;background:none}#hs button{border:0;background:none;width:48px;padding:0}
+header .wrap{flex-wrap:wrap;gap:0 12px}
+#slider{position:relative;margin:4px 0 28px}#track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:10px}#track img{flex:0 0 100%;width:100%;aspect-ratio:8/3;max-height:380px;object-fit:cover;scroll-snap-align:start}
+.dots{display:flex;justify-content:center}.dots button{width:28px;min-height:28px;padding:0;border:0;background:none}.dots button::after{content:'';width:9px;height:9px;border-radius:50%;border:1.5px solid var(--brand)}.dots button[aria-current=true]::after{background:var(--brand)}
+.banner{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:14px;box-sizing:border-box;min-height:clamp(170px,28vw,380px);padding:20px 24px;border-radius:10px;background:var(--brand);color:#fff}.banner p{margin:0;max-width:18ch;font-size:clamp(1.3rem,3.6vw,2.4rem);font-weight:800;line-height:1.15}.banner .btn{background:#fff;color:var(--brand);border-color:#fff}
+.shead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}.shead h2{margin:0;font-size:1.5rem}.shead p{margin:4px 0 0}.shead a{font-weight:800;color:var(--brand);text-decoration:none;white-space:nowrap;padding:8px 0}
+.seen{display:grid;grid-template-columns:2fr 1fr;grid-auto-flow:row dense;gap:12px}.seen a{position:relative;aspect-ratio:1;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;color:var(--fg);text-decoration:none}.seen a:nth-child(3n+1){grid-row:span 2;aspect-ratio:auto}.seen .th{position:absolute;inset:0;aspect-ratio:auto}.seen b{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fff;border-radius:6px;padding:1px 8px;font-size:.76rem;box-shadow:0 1px 4px rgba(20,20,35,.18)}
+.slot{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}.slot img{display:block;width:100%;aspect-ratio:8/3;object-fit:cover;border-radius:8px;margin:8px 0}.slot input[data-alt]{width:100%;margin-top:6px}
 @media(min-width:900px){
+.seen{grid-template-columns:2fr 1fr 2fr 1fr}
+#hs{order:0;flex:1 1 220px;max-width:380px;margin:0}header .wrap{flex-wrap:nowrap;gap:20px}nav a .ic{display:none}
 .ftoggle{display:none}.offer{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto auto}.offer .cnd{grid-row:1;grid-column:3}.offer .price{grid-row:1;grid-column:4}.obtns{grid-row:1;grid-column:5;flex-wrap:nowrap}
 body{padding-bottom:40px}
 header .wrap{justify-content:flex-start;gap:32px}
@@ -174,8 +184,9 @@ nav a[data-tab=scan] .ic{box-sizing:content-box;width:26px;height:26px;padding:1
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style></head><body>
 <button class="skip" data-act="skip">Pular para o conteúdo</button>
-<header><div class="wrap"><h1><a href="./" data-link>Garagem 1:64</a></h1>
-<nav aria-label="Seções"><a href="./" data-link data-tab="cat" data-icon="search">Catálogo</a><a href="garagem" data-link data-tab="gar" data-icon="car">Garagem</a><a href="escanear" data-link data-tab="scan" data-icon="camera">Escanear</a><a href="mercado" data-link data-tab="market" data-icon="tag">Mercado</a><a href="vendidos" data-link data-tab="sold" data-icon="money">Vendidos</a></nav>
+<header><div class="wrap"><h1><a href="./" data-link>G164</a></h1>
+<form id="hs" role="search"><input id="hq" type="search" placeholder='Busque "porsche"' aria-label="Buscar no catálogo"><button aria-label="Buscar" title="Buscar"></button></form>
+<nav aria-label="Seções"><a href="catalogo" data-link data-tab="cat" data-icon="search">Catálogo</a><a href="garagem" data-link data-tab="gar" data-icon="car">Garagem</a><a href="escanear" data-link data-tab="scan" data-icon="camera">Escanear</a><a href="mercado" data-link data-tab="market" data-icon="tag">Mercado</a><a href="vendidos" data-link data-tab="sold" data-icon="money">Vendidos</a></nav>
 <div class="userbar"><a id="cartlink" href="carrinho" data-link aria-label="Carrinho de compras"><span id="cartcount" hidden></span></a><a id="gear" href="admin" data-link aria-label="Administração" title="Administração" hidden></a><a id="me" href="editar-perfil" data-link aria-label="Perfil">Entrar</a></div></div></header>
 <div id="anonbar" role="note" hidden><p></p><button class="pri" data-s="login">Entrar</button></div>
 <main id="main" tabindex="-1"><div id="view"><p class="sr" role="status">Carregando o catálogo…</p><div class="cards skel" aria-hidden="true"><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div></div></div></main>
@@ -258,7 +269,7 @@ out:'<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>'};
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 // cada seção tem endereço próprio; qualquer outro caminho é o nome de um usuário
 const BASE=new URL(document.baseURI).pathname;
-const ROUTES={'':'cat',garagem:'gar',escanear:'scan',mercado:'market',vendidos:'sold','editar-perfil':'edit',carrinho:'cart',admin:'admin'};
+const ROUTES={'':'home',catalogo:'cat',garagem:'gar',escanear:'scan',mercado:'market',vendidos:'sold','editar-perfil':'edit',carrinho:'cart',admin:'admin'};
 let handle='',alias={};
 function readUrl(){let x='';try{x=decodeURIComponent(location.pathname.slice(BASE.length))}catch{}x=x.replace(/\/+$/,'');if(x==='index.html')x='';
   if(alias[x]){x=alias[x];history.replaceState(history.state,'',BASE+x)}
@@ -271,6 +282,8 @@ history.scrollRestoration='manual';
 addEventListener('popstate',e=>{if($('#dlg').open)$('#dlg').close();readUrl();page=e.state?.p||1;render();scrollTo(0,e.state?.y||0)});
 document.addEventListener('click',e=>{const x=e.target.closest('a[data-link]');if(!x||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;e.preventDefault();go(x.pathname.slice(BASE.length))});
 document.querySelectorAll('nav a').forEach(x=>x.insertAdjacentHTML('afterbegin',icon(x.dataset.icon)));
+$('#hs button').innerHTML=icon('search');
+document.addEventListener('submit',e=>{if(e.target.id!=='hs')return;e.preventDefault();const v=$('#hq').value.trim();go('catalogo');noFilters();flt.q=v;page=1;render();$('#hq').blur()});
 $('#cartlink').insertAdjacentHTML('afterbegin',icon('cart'));showCart();$('#gear').innerHTML=icon('gear');
 
 function say(t,link){const m=$('#msg');m.textContent=t;if(link)m.insertAdjacentHTML('beforeend',` <a data-link href="${link[0]}">${link[1]}</a>`);m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,4500)}
@@ -401,13 +414,13 @@ function chips(){if(!$('#chips'))return;const on=FKEYS.flatMap(k=>flt[k].map(v=>
   document.querySelectorAll('.facet').forEach(el=>{const k=el.dataset.facet;el.querySelector('summary b').textContent=flt[k].length||'';
     el.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=flt[k].includes(x.value))})}
 const dataTools=()=>`<h3>Seus dados</h3><p class="mut">Ficam na sua conta e funcionam em qualquer aparelho.</p><div class="row"><button data-act="backup">Baixar backup</button><label class="btn">Restaurar backup<input type="file" id="restore" accept=".json" hidden></label><button data-act="csv">Exportar planilha</button></div>`;
-const shell=()=>`<div class="search"><input id="q" type="search" placeholder="Nome, código ou cor" aria-label="Pesquisar por nome, código, cor ou série" value="${esc(flt.q)}"><button class="ftoggle" data-act="filters" aria-expanded="${filtersOpen}" aria-controls="filters">${icon('filter')}Filtros <b id="nf"></b></button></div><div id="chips" class="chips"></div>
+const shell=()=>`<div class="search">${tab==='cat'?'':`<input id="q" type="search" placeholder="Nome, código ou cor" aria-label="Pesquisar por nome, código, cor ou série" value="${esc(flt.q)}">`}<button class="ftoggle" data-act="filters" aria-expanded="${filtersOpen}" aria-controls="filters">${icon('filter')}Filtros <b id="nf"></b></button></div><div id="chips" class="chips"></div>
   <div class="shop"><aside id="filters" class="${filtersOpen?'open':''}"><div class="filters">
   ${FKEYS.map(facet).join('')}</div></aside>
   <section><div class="bar"><p class="mut" id="count" role="status"></p>${viewToggle()}</div><div id="lotinfo"></div><div id="bulk" class="row"></div><div id="list" class="cards"></div><div id="pager" class="pager" role="navigation" aria-label="Páginas"></div></section></div>`;
 function listView(){
   if(tab==='gar'&&fs&&authReady&&!user){$('#view').innerHTML=empty('Sua garagem fica na sua conta','Entre para guardar suas miniaturas e ver a coleção em qualquer aparelho.','<button class="pri" data-s="login">Entrar com o Google</button>');return}
-  if(tab==='gar'&&user&&!own.size){$('#view').innerHTML=empty('Sua garagem está vazia','Fotografe o verso de uma cartela ou procure a miniatura no catálogo.',`<a class="btn pri" data-link href="escanear">${icon('camera')}Escanear cartela</a><a class="btn" data-link href="./">Ver catálogo</a>`)+dataTools();return}
+  if(tab==='gar'&&user&&!own.size){$('#view').innerHTML=empty('Sua garagem está vazia','Fotografe o verso de uma cartela ou procure a miniatura no catálogo.',`<a class="btn pri" data-link href="escanear">${icon('camera')}Escanear cartela</a><a class="btn" data-link href="catalogo">Ver catálogo</a>`)+dataTools();return}
   let paid=0;for(const o of own.values())for(const u of o.units)paid+=u.p||0;
   $('#view').innerHTML=(tab==='gar'?`<h2>Sua garagem</h2><p class="mut">Total pago (onde informado): <b>${brl(paid)}</b></p>`:'<h2 class="sr">Catálogo</h2>')+
   shell()+
@@ -482,7 +495,9 @@ function csv(){const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;retu
   for(const [k,o] of own){const r=byId.get(k)||[];for(const u of o.units)rows.push(['Na coleção',r[F.name],r[F.year],r[F.series],r[F.color],r[F.toy],num(u.p),'',day(u.d)])}
   for(const v of sales){const r=byId.get(v.key)||[];rows.push(['Vendido',v.name,r[F.year],r[F.series],r[F.color],r[F.toy],num(v.paid),num(v.price),day(v.date)])}
   download('hotwheels.csv','\ufeff'+rows.map(l=>l.map(cell).join(';')).join('\n'),'text/csv')}
+const recent=()=>{try{const l=JSON.parse(localStorage.getItem('recent'));return Array.isArray(l)?l:[]}catch{return []}};
 function carView(key){const r=byId.get(key),u_=units(key);
+  try{localStorage.setItem('recent',JSON.stringify([key,...recent().filter(k=>k!==key)].slice(0,12)))}catch{}
   const rows=[['Ano',r[F.year]],['Categoria',LINES[r[F.line]]],['Série',r[F.series]],['Nº na série',r[F.sno]],['Nº no ano',r[F.col]],['Cor',r[F.color]],['Código',r[F.toy]],['Designer',r[F.designer]],['Raridade',badge(r)]].filter(x=>x[1]);
   $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="carcols"><div class="media"><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}</div><div class="info"><h2>${esc(r[F.name])} ${first(r)}</h2>
   <button id="buyjump" class="buy" data-act="tooffers" hidden></button>
@@ -530,8 +545,9 @@ const anon=()=>!!fs&&!user;
 let spare=null,onScan=false;
 function render(){if((tab==='scan')!==onScan){onScan=!onScan;const t={...flt};if(spare)Object.assign(flt,spare);else noFilters();spare=t}document.body.classList.toggle('anon',anon());$('#anonbar').hidden=!(anon()&&authReady)||['gar','sold','edit','admin'].includes(tab);
   $('#anonbar p').innerHTML=tab==='scan'?'Você está deslogado. Pode identificar miniaturas à vontade. Para guardar na coleção ou vender, faça login.':'Você está deslogado. Sem login dá para <a data-link href="escanear">identificar uma miniatura</a>. Para adicionar à coleção ou vender, entre.';if(anon()){store=false;flt.own=[]}pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'Garagem 1:64';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
+  $('#hq').value=tab==='cat'?flt.q:'';
   $('#view').className=['sold','edit','admin'].includes(tab)?'narrow':'';
-  tab==='scan'?scanView():tab==='sold'?soldView():tab==='market'?marketView():tab==='edit'?editView():tab==='admin'?adminView():tab==='user'?userView(handle):tab==='car'?carView(handle):tab==='cart'?cartView():listView()}
+  tab==='home'?homeView():tab==='scan'?scanView():tab==='sold'?soldView():tab==='market'?marketView():tab==='edit'?editView():tab==='admin'?adminView():tab==='user'?userView(handle):tab==='car'?carView(handle):tab==='cart'?cartView():listView()}
 
 async function loadCatalog(fresh){const res=await fetch('catalog.json',fresh?{cache:'reload'}:{});if(!res.ok)throw new Error(res.status);const j=await res.json();
   byId=new Map();det=null;setCatalog(j.r);version=j.v;alias=Object.fromEntries(Object.entries(j.alias||{}).map(([o,n])=>[docId(o),docId(n)]));
@@ -548,11 +564,11 @@ document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed==
     else if(need()&&(!n||confirm(`Você já tem ${n}. Adicionar outra?`))&&add(c)){mark(c);say('Adicionado à coleção.')}}
   else if(a==='share')share();
   else if(a==='skip')$('#main').focus();
-  else if(a==='back')history.state?.in?history.back():go('');
+  else if(a==='back')history.state?.in?history.back():go('catalogo');
   else if(a==='tooffers')$('#forsale').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   else if(a==='filters'){filtersOpen=!filtersOpen;t.setAttribute('aria-expanded',filtersOpen);$('#filters').classList.toggle('open',filtersOpen)}
-  else if(t.dataset.lot){noFilters();flt.lot=[t.dataset.lot];sort='';go('')}
-  else if(a==='clearf'){noFilters();$('#q').value='';page=1;results()}
+  else if(t.dataset.lot){noFilters();flt.lot=[t.dataset.lot];sort='';go('catalogo')}
+  else if(a==='clearf'){noFilters();$(tab==='cat'?'#hq':'#q').value='';page=1;results()}
   else if(t.dataset.unfilter){const k=t.dataset.unfilter;flt[k]=flt[k].filter(v=>v!==t.dataset.val);page=1;results()}
   else if(t.dataset.mode){store=t.dataset.mode==='1';scanView()}
   else if(a==='clear'){if(!confirm('Limpar a lista de miniaturas escaneadas?'))return;scans=[];saveScans();found=lastPhoto=null;scanView()}
@@ -584,7 +600,7 @@ document.addEventListener('change',async e=>{const t=e.target,file=t.files?.[0],
       if(![d.own,d.sales,d.photos,d.wish].every(Array.isArray))throw 0;
       if(!need()||!confirm('Juntar o backup com os dados da sua conta?'))return;
       restore(d);render();say('Backup restaurado.')}catch{say('Esse arquivo não é um backup válido do app.')}}});
-document.addEventListener('input',e=>{if(e.target.id==='q'){flt.q=e.target.value;page=1;clearTimeout(results.t);results.t=setTimeout(()=>$('#list')&&results(),200)}});
+document.addEventListener('input',e=>{if(e.target.id==='q'||(e.target.id==='hq'&&tab==='cat')){flt.q=e.target.value;page=1;clearTimeout(results.t);results.t=setTimeout(()=>$('#list')&&results(),200)}});
 
 const setView=v=>document.body.dataset.view=v==='list'?'list':'grid';
 setView(pref('view'));try{const v=JSON.parse(pref('scans')||'[]');if(Array.isArray(v))scans=v.filter(x=>x&&typeof x.k==='string'&&Number.isInteger(x.n))}catch{}if(PER.includes(+pref('per')))perPage=+pref('per');
