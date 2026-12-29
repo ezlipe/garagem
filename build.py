@@ -223,7 +223,11 @@ except Exception as e:  # sem as listas o site publica assim mesmo, com o que ho
     print(f"::warning title=Lotes falharam::{type(e).__name__}: {e}")
     by_year = json.loads(LOTS_CACHE.read_text()) if LOTS_CACHE.exists() else {}
 rows = add_photos(add_lots(rows, by_year), by_year)
-print(f"::notice title=Fotos do 164custom::{sum(str(r[10] or '').startswith('https://164custom.com/') for r in rows)} lançamentos sem foto na wiki receberam foto")
+got = [r for r in rows if str(r[10] or "").startswith("https://164custom.com/")]
+print(f"::notice title=Fotos do 164custom::{len(got)} lançamentos sem foto na wiki receberam foto")
+# 5 exemplos, de anos diferentes, para conferir no site
+for r in list({r[2]: r for r in got}.values())[:5]:
+    print(f"::notice title=Exemplo com foto do 164custom::{r[0]} | {r[1]} | {r[2]} | {r[5]} | {r[6]}")
 for year, cases in sorted(by_year.items()):
     mine = [r for r in rows if r[2] == int(year) and r[-1]]
     listed = {c for found in cases.values() for c in found}
