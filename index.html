@@ -281,9 +281,8 @@ function setCatalog(rows){for(const r of rows)byId.set(docId(r[0]),r);cat=[...by
 const qty=r=>own.get(docId(r[0]))?.units.length||0;
 const info=r=>[r[F.year],LINES[r[F.line]],r[F.series]&&r[F.series]+(r[F.sno]?' '+r[F.sno]:''),r[F.color],r[F.toy]].filter(Boolean).join(', ');
 const badge=r=>({th:'Treasure Hunt',sth:'Super Treasure Hunt',chase:'Chase'})[r[F.type]];
-const from164=r=>String(r[F.img]||'').startsWith('https://164custom.com/');
-const wiki=(p,w)=>p.startsWith('https://164custom.com/')?p:'https://static.wikia.nocookie.net/hotwheels/images/'+p+'/revision/latest/scale-to-width-down/'+w;
-const pic=(r,w,cls)=>{const u=photos.get(docId(r[0]))||(r[F.img]&&wiki(r[F.img],w));return u?`<img ${cls?`class="${cls}"`:''} src="${esc(u)}" alt="" loading="${cls?'eager':'lazy'}" referrerpolicy="no-referrer" onerror="this.remove()">${photos.has(docId(r[0]))?'':`<span class="cred">${from164(r)?'164custom.com':'Hot Wheels Wiki'}</span>`}`:''};
+const wiki=(p,w)=>'https://static.wikia.nocookie.net/hotwheels/images/'+p+'/revision/latest/scale-to-width-down/'+w;
+const pic=(r,w,cls)=>{const u=photos.get(docId(r[0]))||(r[F.img]&&wiki(r[F.img],w));return u?`<img ${cls?`class="${cls}"`:''} src="${esc(u)}" alt="" loading="${cls?'eager':'lazy'}" referrerpolicy="no-referrer" onerror="this.remove()">${photos.has(docId(r[0]))?'':`<span class="cred">Hot Wheels Wiki</span>`}`:''};
 const first=r=>r[F.isNew]?'<span class="first" role="img" aria-label="Primeira edição deste molde" title="Primeira edição deste molde">#1</span>':'';
 const thumbBox=(r,img)=>{const src=img??pic(r,320);return `<span class="th">${src}${first(r)}${r[F.shared]&&src.includes('static.wikia')?'<span class="illus" title="A wiki usa esta foto em versões de cores diferentes">Foto ilustrativa</span>':''}</span>`};
 const dot=r=>{const c=base(r[F.color]||'')[0];return c?`<i class="dot" style="background:${CSS[c]}"></i>`:''};
