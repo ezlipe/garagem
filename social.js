@@ -417,7 +417,19 @@ async function suggest(input) {
 
 /* ---------- página inicial: slides (Firestore) e vistos recentemente (neste aparelho) ---------- */
 const SLOTS = ['1', '2', '3', '4', '5'], MAXSLIDE = 700000; // o mesmo limite das regras
-let slides = null; // [{n, img, alt}]
+let slides = null; // [{n, img, alt, link}]
+// endereço digitado -> https completo ('' = sem link, null = não aceito); "mercado" vira a página do site
+function slideLink(v) {
+  v = String(v ?? '').trim();
+  if (!v) return '';
+  try { const u = new URL(v, document.baseURI); return u.protocol === 'https:' && u.href.length <= 500 ? u.href : null; } catch { return null; }
+}
+console.assert(slideLink('javascript:alert(1)') === null && slideLink('http://a.com') === null && slideLink(' ') === '' && slideLink('https://a.com/x') === 'https://a.com/x');
+function slideTag(x, i) {
+  const img = `<img src="${esc(x.img)}" alt="${esc(x.alt || `Destaque ${i + 1}`)}">`, to = slideLink(x.link);
+  if (!to) return img;
+  return `<a href="${esc(to)}" ${to.startsWith(document.baseURI) ? 'data-link' : 'target="_blank" rel="noopener"'}>${img}</a>`;
+}
 async function loadSlides() {
   if (!fs) return [];
   if (!slides) slides = (await fs.collection('slides').get()).docs.map(d => ({ ...d.data(), n: d.id }))
@@ -430,7 +442,7 @@ async function drawSlides() {
   try { l = await loadSlides(); } catch (e) { console.error(e); }
   const el = $('#slider');
   if (tab !== 'home' || !el || !l.length) return;
-  el.innerHTML = `<div id="track" tabindex="0" aria-label="Destaques">${l.map((x, i) => `<img src="${esc(x.img)}" alt="${esc(x.alt || `Destaque ${i + 1}`)}">`).join('')}</div>${l.length > 1 ? `<div class="dots">${l.map((x, i) => `<button data-s="slide" data-i="${i}" aria-label="Slide ${i + 1}" aria-current="${!i}"></button>`).join('')}</div>` : ''}`;
+  el.innerHTML = `<div id="track" tabindex="0" aria-label="Destaques">${l.map(slideTag).join('')}</div>${l.length > 1 ? `<div class="dots">${l.map((x, i) => `<button data-s="slide" data-i="${i}" aria-label="Slide ${i + 1}" aria-current="${!i}"></button>`).join('')}</div>` : ''}`;
   $('#track').addEventListener('scroll', e => { const i = Math.round(e.target.scrollLeft / e.target.clientWidth); el.querySelectorAll('.dots button').forEach((b, n) => b.setAttribute('aria-current', n === i)); }, { passive: true });
 }
 function homeView() {
@@ -446,21 +458,27 @@ async function slideAdmin() {
   catch (e) { console.error(e); if ($('#slides')) $('#slides').innerHTML = '<p>Não consegui ler os slides. Publique as regras novas no Firebase e abra de novo.</p>'; return; }
   if (!$('#slides')) return;
   $('#slides').innerHTML = SLOTS.map(n => { const x = l.find(s => s.n === n);
-    return `<div class="slot"><b>Slide ${n}</b>${x ? `<img src="${esc(x.img)}" alt="">` : '<p class="mut">Vazio</p>'}<input data-alt="${n}" maxlength="120" placeholder="Descrição da imagem" aria-label="Descrição da imagem do slide ${n}" value="${esc(x?.alt || '')}">
+    return `<div class="slot"><b>Slide ${n}</b>${x ? `<img src="${esc(x.img)}" alt="">` : '<p class="mut">Vazio</p>'}<input data-alt="${n}" maxlength="120" placeholder="Descrição da imagem" aria-label="Descrição da imagem do slide ${n}" value="${esc(x?.alt || '')}"><input data-url="${n}" type="url" maxlength="500" placeholder="Link ao clicar (opcional)" aria-label="Link do slide ${n}" value="${esc(x?.link || '')}">
       <div class="row"><label class="btn">${icon('image')}${x ? 'Trocar imagem' : 'Escolher imagem'}<input type="file" accept="image/*" data-slide="${n}" hidden></label>${x ? `<button data-s="unslide" data-n="${n}">Remover</button>` : ''}</div></div>`; }).join('');
 }
 document.addEventListener('change', async e => {
-  const t = e.target, n = t.dataset?.slide || t.dataset?.alt;
+  const t = e.target, n = t.dataset?.slide || t.dataset?.alt || t.dataset?.url;
   if (!n || !SLOTS.includes(n)) return;
   const doc = fs.collection('slides').doc(n), alt = $(`[data-alt="${n}"]`).value.trim();
-  if (t.dataset.alt) { if (slides?.some(x => x.n === n)) doc.set({ alt }, { merge: true }).then(() => say('Descrição salva.'), failed); return; }
+  const link = slideLink($(`[data-url="${n}"]`).value);
+  if (link === null) return say('Link não aceito. Use um endereço que comece com https:// ou uma página do site, como mercado.');
+  if (!t.dataset.slide) {
+    const part = t.dataset.alt ? { alt } : { link };
+    if (slides?.some(x => x.n === n)) doc.set(part, { merge: true }).then(() => { Object.assign(slides.find(x => x.n === n) || {}, part); if (t.dataset.url) t.value = link; say('Salvo.'); }, failed);
+    return;
+  }
   const file = t.files[0];
   if (!file) return;
   let img;
   try { img = await shrink(file, 1600); if (img.length > MAXSLIDE) img = await shrink(file, 1000); }
   catch { return say('Não consegui abrir essa imagem. Tente uma foto JPG ou PNG.'); }
   if (img.length > MAXSLIDE) return say('Essa imagem é pesada demais. Tente outra.');
-  doc.set({ img, alt }).then(() => { say(`Slide ${n} salvo.`); slideAdmin(); }, failed);
+  doc.set(link ? { img, alt, link } : { img, alt }).then(() => { say(`Slide ${n} salvo.`); slideAdmin(); }, failed);
 });
 
 /* tudo que é de administração fica aqui; as regras do Firestore é que protegem os dados */
