@@ -34,7 +34,8 @@ Fotos de mainline que faltam na wiki: 164custom.com, com autorização do site.
 
 ## Níveis de usuário
 
-- **Administrador**: o dono do site (reconhecido pelo e-mail do Google). Dá e retira funções em Perfil > Equipe e vê o botão "Atualizar catálogo".
+- **Administrador**: o dono do site (reconhecido pelo e-mail do Google). Dá e retira funções na página de Administração (engrenagem no topo).
+- A página de Administração também tem o botão "Atualizar catálogo" e as denúncias, para moderador e administrador.
 - **Moderador**: usa foto própria, remove anúncios de outras pessoas e vê as denúncias.
 - **Colaborador**: usa foto própria.
 - **Usuário**: os anúncios usam a imagem da wiki.

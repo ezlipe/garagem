@@ -38,7 +38,7 @@ a.open:hover .th,button.open:hover .th{border-color:var(--mut)}
 .th img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
 .txt{display:block;padding:8px 2px 0;min-width:0;overflow-wrap:anywhere}.item b{font-weight:800;font-size:.92rem;line-height:1.25;display:block;margin-bottom:4px}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px;font-size:.76rem;line-height:1.5;color:var(--mut)}
-.meta span{background:var(--well);border-radius:4px;padding:0 6px;display:inline-flex;align-items:center;gap:5px}.meta .code{background:none;border:1px solid var(--line);color:var(--fg);font-weight:700;letter-spacing:.03em}
+.meta span{border:1px solid var(--line);border-radius:4px;padding:0 6px;display:inline-flex;align-items:center;gap:5px;color:var(--fg);font-weight:700;letter-spacing:.03em}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 0 1px #c9c9d2}
 .acts{position:absolute;top:6px;right:6px;display:flex;gap:6px}
 .acts button{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(20,20,35,.18)}
@@ -71,8 +71,10 @@ a.open:hover .th,button.open:hover .th{border-color:var(--mut)}
 @media(max-width:899px){body:has(#filters.open) .pager.float{display:none}}
 .facet{border:1px solid var(--line);border-radius:10px;background:var(--card);min-width:0;grid-column:1/-1}.facet[hidden]{display:none}.facet summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;cursor:pointer;list-style:none}.facet summary::-webkit-details-marker{display:none}.facet summary::after{content:'';width:7px;height:7px;margin-left:auto;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg)}.facet[open] summary::after{transform:rotate(225deg)}.facet summary b:not(:empty){background:var(--brand);color:#fff;border-radius:20px;min-width:20px;text-align:center;font-size:.75rem;line-height:20px;padding:0 4px}
 .facet>div{border-top:1px solid var(--line);padding:6px}.facet [data-find]{width:100%;box-sizing:border-box;min-height:40px;margin-bottom:4px}.facet ul{list-style:none;margin:0;padding:0;max-height:264px;overflow-y:auto;overscroll-behavior:contain}.facet li.mut{padding:8px}.facet label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px;cursor:pointer}.facet input[type=checkbox]{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--brand)}.facet label i{flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}.facet label span{min-width:0;overflow-wrap:anywhere}
-.lotbox{margin:8px 0 12px;padding:10px 14px;background:var(--well);border-radius:12px}.lotbox dt{font-weight:800;color:var(--fg)}.lotbtn{min-height:32px;padding:0 10px;margin-right:4px}
+.lotbox{margin:8px 0 12px;padding:10px 14px;background:var(--well);border-radius:12px}.lotbox dt{font-weight:800;color:var(--fg)}.lotbtn{min-height:0;border:0;background:none;padding:6px 5px;margin:-6px 6px -6px -5px;font-weight:400;line-height:inherit;color:var(--blue);text-decoration:underline;vertical-align:baseline}
 .seller{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}.seller>div{flex:1;min-width:140px}.seller b{display:block}.seller .price{padding:0}
+#gear{display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--fg)}#gear .ic{width:25px;height:25px}
+.credits{margin:16px 0 0;text-align:center;font-size:.66rem;color:var(--mut)}.credits a{color:inherit}
 #cartlink{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--fg)}#cartlink .ic{width:26px;height:26px}
 #cartcount{position:absolute;top:2px;right:0;background:var(--brand);color:#fff;border-radius:20px;min-width:18px;text-align:center;font-size:.72rem;font-weight:800;line-height:18px}
 .userbar{display:flex;align-items:center;gap:8px}
@@ -174,7 +176,7 @@ nav a[data-tab=scan] .ic{box-sizing:content-box;width:26px;height:26px;padding:1
 <button class="skip" data-act="skip">Pular para o conteúdo</button>
 <header><div class="wrap"><h1><a href="./" data-link>Garagem 1:64</a></h1>
 <nav aria-label="Seções"><a href="./" data-link data-tab="cat" data-icon="search">Catálogo</a><a href="garagem" data-link data-tab="gar" data-icon="car">Garagem</a><a href="escanear" data-link data-tab="scan" data-icon="camera">Escanear</a><a href="mercado" data-link data-tab="market" data-icon="tag">Mercado</a><a href="vendidos" data-link data-tab="sold" data-icon="money">Vendidos</a></nav>
-<div class="userbar"><a id="cartlink" href="carrinho" data-link aria-label="Carrinho de compras"><span id="cartcount" hidden></span></a><a id="me" href="editar-perfil" data-link aria-label="Perfil">Entrar</a></div></div></header>
+<div class="userbar"><a id="cartlink" href="carrinho" data-link aria-label="Carrinho de compras"><span id="cartcount" hidden></span></a><a id="gear" href="admin" data-link aria-label="Administração" title="Administração" hidden></a><a id="me" href="editar-perfil" data-link aria-label="Perfil">Entrar</a></div></div></header>
 <div id="anonbar" role="note" hidden><p></p><button class="pri" data-s="login">Entrar</button></div>
 <main id="main" tabindex="-1"><div id="view"><p class="sr" role="status">Carregando o catálogo…</p><div class="cards skel" aria-hidden="true"><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div><div><i></i><b></b><b></b></div></div></div></main>
 <div id="float" class="pager float" role="navigation" aria-label="Páginas (atalho)" hidden></div>
@@ -236,7 +238,7 @@ let cat=[],byId=new Map(),own=new Map(),sales=[],photos=new Map(),wish=new Set()
 const flt={q:''};const FKEYS=['line','year','lot','type','series','designer','own','color'];
 const noFilters=()=>{for(const k of FKEYS)flt[k]=[];flt.q=''};noFilters();
 const PER=[10,25,50,100,250];let perPage=50;let sort='',asks=null,det=null;
-const IC={filter:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',back:'<path d="m15 5-7 7 7 7"/>',cart:'<path d="M3 4h2l2.500 11h10l2.500-8H6.200"/><circle cx="9" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
+const IC={gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/><circle cx="12" cy="12" r="7"/>',filter:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',back:'<path d="m15 5-7 7 7 7"/>',cart:'<path d="M3 4h2l2.500 11h10l2.500-8H6.200"/><circle cx="9" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
 add:'<path d="M3 21V10l9-6 9 6v11"/><path d="M12 10.500v8M8 14.500h8"/>',
 share:'<circle cx="6" cy="12" r="2.500"/><circle cx="17" cy="6" r="2.500"/><circle cx="17" cy="18" r="2.500"/><path d="m8.300 10.800 6.400-3.600M8.300 13.200l6.400 3.600"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
@@ -256,7 +258,7 @@ out:'<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>'};
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 // cada seção tem endereço próprio; qualquer outro caminho é o nome de um usuário
 const BASE=new URL(document.baseURI).pathname;
-const ROUTES={'':'cat',garagem:'gar',escanear:'scan',mercado:'market',vendidos:'sold','editar-perfil':'edit',carrinho:'cart'};
+const ROUTES={'':'cat',garagem:'gar',escanear:'scan',mercado:'market',vendidos:'sold','editar-perfil':'edit',carrinho:'cart',admin:'admin'};
 let handle='',alias={};
 function readUrl(){let x='';try{x=decodeURIComponent(location.pathname.slice(BASE.length))}catch{}x=x.replace(/\/+$/,'');if(x==='index.html')x='';
   if(alias[x]){x=alias[x];history.replaceState(history.state,'',BASE+x)}
@@ -269,7 +271,7 @@ history.scrollRestoration='manual';
 addEventListener('popstate',e=>{if($('#dlg').open)$('#dlg').close();readUrl();page=e.state?.p||1;render();scrollTo(0,e.state?.y||0)});
 document.addEventListener('click',e=>{const x=e.target.closest('a[data-link]');if(!x||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;e.preventDefault();go(x.pathname.slice(BASE.length))});
 document.querySelectorAll('nav a').forEach(x=>x.insertAdjacentHTML('afterbegin',icon(x.dataset.icon)));
-$('#cartlink').insertAdjacentHTML('afterbegin',icon('cart'));showCart();
+$('#cartlink').insertAdjacentHTML('afterbegin',icon('cart'));showCart();$('#gear').innerHTML=icon('gear');
 
 function say(t,link){const m=$('#msg');m.textContent=t;if(link)m.insertAdjacentHTML('beforeend',` <a data-link href="${link[0]}">${link[1]}</a>`);m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,4500)}
 const empty=(title,text,actions='')=>`<div class="empty"><h2>${title}</h2><p>${text}</p>${actions?`<div class="row">${actions}</div>`:''}</div>`;
@@ -410,8 +412,7 @@ function listView(){
   let paid=0;for(const o of own.values())for(const u of o.units)paid+=u.p||0;
   $('#view').innerHTML=(tab==='gar'?`<h2>Sua garagem</h2><p class="mut">Total pago (onde informado): <b>${brl(paid)}</b></p>`:'<h2 class="sr">Catálogo</h2>')+
   shell()+
-  (tab==='cat'?`<h2>Catálogo</h2><p class="mut">Versão ${esc(version)}. Atualiza sozinho toda semana.</p>${role==='admin'?'<div class="row"><button data-act="update">Atualizar catálogo</button></div>':''}
-  <p class="mut">Dados e imagens: <a href="https://hotwheels.fandom.com" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA; imagens dos respectivos autores), Algumas fotos: <a href="https://164custom.com" target="_blank" rel="noopener">164custom.com</a>, com autorização. Dados via SuatGulen/hw-catalog. Sem vínculo com a Mattel.</p>`:
+  (tab==='cat'?`<footer class="credits">Dados e imagens: <a href="https://hotwheels.fandom.com" target="_blank" rel="noopener">Hot Wheels Wiki</a>, <a href="https://www.fandom.com/licensing" target="_blank" rel="noopener">CC BY-SA</a> (imagens dos respectivos autores). Sem vínculo com a Mattel.</footer>`:
   dataTools());
   results()}
 
@@ -528,10 +529,10 @@ function soldView(){if(anon()){$('#view').innerHTML=empty('Suas vendas ficam na 
 // deslogado: sem recursos de coleção (as regras do Firestore já barram a escrita; aqui é só a tela)
 const anon=()=>!!fs&&!user;
 let spare=null,onScan=false;
-function render(){if((tab==='scan')!==onScan){onScan=!onScan;const t={...flt};if(spare)Object.assign(flt,spare);else noFilters();spare=t}document.body.classList.toggle('anon',anon());$('#anonbar').hidden=!(anon()&&authReady)||['gar','sold','edit'].includes(tab);
+function render(){if((tab==='scan')!==onScan){onScan=!onScan;const t={...flt};if(spare)Object.assign(flt,spare);else noFilters();spare=t}document.body.classList.toggle('anon',anon());$('#anonbar').hidden=!(anon()&&authReady)||['gar','sold','edit','admin'].includes(tab);
   $('#anonbar p').innerHTML=tab==='scan'?'Você está deslogado. Pode identificar miniaturas à vontade. Para guardar na coleção ou vender, faça login.':'Você está deslogado. Sem login dá para <a data-link href="escanear">identificar uma miniatura</a>. Para adicionar à coleção ou vender, entre.';if(anon()){store=false;flt.own=[]}pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'Garagem 1:64';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
-  $('#view').className=['sold','edit'].includes(tab)?'narrow':'';
-  tab==='scan'?scanView():tab==='sold'?soldView():tab==='market'?marketView():tab==='edit'?editView():tab==='user'?userView(handle):tab==='car'?carView(handle):tab==='cart'?cartView():listView()}
+  $('#view').className=['sold','edit','admin'].includes(tab)?'narrow':'';
+  tab==='scan'?scanView():tab==='sold'?soldView():tab==='market'?marketView():tab==='edit'?editView():tab==='admin'?adminView():tab==='user'?userView(handle):tab==='car'?carView(handle):tab==='cart'?cartView():listView()}
 
 async function loadCatalog(fresh){const res=await fetch('catalog.json',fresh?{cache:'reload'}:{});if(!res.ok)throw new Error(res.status);const j=await res.json();
   byId=new Map();det=null;setCatalog(j.r);version=j.v;alias=Object.fromEntries(Object.entries(j.alias||{}).map(([o,n])=>[docId(o),docId(n)]));

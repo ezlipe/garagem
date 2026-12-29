@@ -252,6 +252,7 @@ function showMe() {
   const m = $('#me');
   m.innerHTML = user ? avatar(profile?.photo || user.photoURL) : 'Entrar';
   m.setAttribute('href', profile?.username || 'editar-perfil');
+  $('#gear').hidden = !can.moderate();
 }
 
 /* ---------- mercado ---------- */
@@ -414,6 +415,18 @@ async function suggest(input) {
   } catch (e) { console.error(e); box.innerHTML = '<p class="mut">Não consegui carregar as cidades. Confira a internet.</p>'; }
 }
 
+/* tudo que é de administração fica aqui; as regras do Firestore é que protegem os dados */
+function adminView() {
+  const view = $('#view');
+  if (fs && !authReady) { view.innerHTML = '<p role="status">Carregando…</p>'; return; }
+  if (!can.moderate()) { view.innerHTML = empty('Área restrita', 'Só moderadores e o administrador entram aqui.', '<a class="btn pri" data-link href="./">Ver catálogo</a>'); return; }
+  view.innerHTML = `<h2>Administração</h2><h3>Catálogo</h3><p class="mut">Versão ${esc(version)}. O site atualiza sozinho toda semana. O botão busca neste aparelho a versão mais recente já publicada.</p><div class="row"><button data-act="update">Atualizar catálogo</button></div>
+    <h3>Denúncias</h3><div id="reports"></div>${role === 'admin' ? `<h3>Equipe</h3><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
+    <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}`;
+  if (role === 'admin') teamList();
+  reportList();
+}
+
 function editView() {
   const view = $('#view');
   if (!fs) { view.innerHTML = '<p>O login precisa da configuração do Firebase (veja o LEIAME).</p>'; return; }
@@ -434,11 +447,8 @@ function editView() {
     <div class="phone"><label>DDD<input name="ddd" inputmode="numeric" maxlength="2" placeholder="51" value="${esc(phone.slice(2, 4))}"></label><label>Celular<input name="cel" inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc(phone.slice(4))}"></label></div>
     <p class="mut">Só quem entrou com o Google consegue ver seu número, ao pedir contato.</p>
     <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>
-    <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>${role === 'admin' ? `<h3>Equipe</h3><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
-    <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}${can.moderate() ? '<h3>Denúncias</h3><div id="reports"></div>' : ''}
+    <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>
     ${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
-  if (role === 'admin') teamList();
-  if (can.moderate()) reportList();
 }
 
 let newPhoto = null; // foto escolhida e ainda não salva
