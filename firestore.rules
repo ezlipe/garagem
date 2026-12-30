@@ -17,7 +17,8 @@ service cloud.firestore {
     function text(v, max) { return v is string && v.size() <= max; }
     function validAd() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['seller', 'key', 'name', 'price', 'cond', 'note', 'img', 'pics', 'at', 'reserved'])
+      return d.keys().hasOnly(['seller', 'key', 'name', 'price', 'cond', 'note', 'img', 'pics', 'at', 'reserved', 'zip'])
+        && (!('zip' in d) || (d.zip is string && d.zip.matches('[0-9]{5}000')))
         && (!('reserved' in d) || d.reserved is bool)
         && (!('pics' in d) || (d.pics is int && d.pics >= 0 && d.pics <= 6))
         && text(d.key, 120) && text(d.name, 200) && text(d.note, 500)
@@ -65,11 +66,12 @@ service cloud.firestore {
       function newOrder() {
         let d = request.resource.data;
         let ad = get(/databases/$(database)/documents/listings/$(id)).data;
-        return signed() && d.keys().hasOnly(['buyer', 'seller', 'key', 'name', 'price', 'cond', 'way', 'ship', 'status', 'at', 'doc', 'address'])
+        return signed() && d.keys().hasOnly(['buyer', 'seller', 'key', 'name', 'price', 'cond', 'way', 'ship', 'status', 'at', 'doc', 'address', 'to', 'group'])
+          && text(d.group, 40) && d.to.keys().hasOnly(['name', 'street', 'number', 'complement', 'district', 'city', 'uf', 'cep']) && d.to.size() == 8
           && d.buyer == request.auth.uid && d.seller == ad.seller && d.seller != d.buyer
           && d.key == ad.key && d.name == ad.name && d.price == ad.price && d.cond == ad.cond
           && (!('reserved' in ad) || ad.reserved == false)
-          && d.way in ['pac', 'sedex'] && d.ship is number && d.ship >= 0 && d.ship < 1000
+          && d.way in ['pac', 'sedex', 'mini', 'jadlog', 'loggi', 'jt'] && d.ship is number && d.ship >= 0 && d.ship < 1000
           && d.status == 'novo' && d.at is number && text(d.doc, 14) && text(d.address, 500)
           && getAfter(/databases/$(database)/documents/listings/$(id)).data.reserved == true;
       }
@@ -80,6 +82,7 @@ service cloud.firestore {
         let seller = signed() && a.seller == request.auth.uid;
         let buyer = signed() && a.buyer == request.auth.uid;
         return (seller && a.status == 'novo' && b.status == 'aceito' && k.hasOnly(['status', 'pix']) && text(b.pix, 100) && b.pix.size() > 0)
+          || (seller && a.status == 'aceito' && b.status == 'aceito' && !('label' in a) && k.hasOnly(['label']) && text(b.label, 60))
           || (seller && a.status == 'aceito' && b.status == 'enviado' && k.hasOnly(['status', 'tracking']) && text(b.tracking, 40))
           || (b.status == 'cancelado' && k.hasOnly(['status']) && ((seller && a.status in ['novo', 'aceito']) || (buyer && a.status == 'novo')))
           || (buyer && a.status == 'enviado' && b.status == 'recebido' && k.hasOnly(['status']));

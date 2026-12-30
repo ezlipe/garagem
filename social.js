@@ -95,17 +95,42 @@ function toggleCart(id) {
   saveCart(); inCart(id) ? say('Foi para o carrinho.', ['carrinho', 'Ver carrinho']) : say('Saiu do carrinho.');
   document.querySelectorAll(`[data-s=cart][data-id="${id}"]`).forEach(x => x.outerHTML = cartButton(id, x.className));
 }
-// frete fictício, até integrar uma cotação de verdade
-function freight(zip, count) {
+// frete: cotado na SuperFrete pelo servidor (FRETE_URL); sem ele, valores simulados
+function simulated(zip, count) {
   const z = +zip[0], pac = 18 + z * 2 + (count - 1) * 2.5;
   return { pac: ['PAC', pac, 5 + z], sedex: ['SEDEX', pac * 1.7, 2 + Math.ceil(z / 3)] };
 }
+const WAYS = { pac: 'PAC', sedex: 'SEDEX', mini: 'Mini Envios', jadlog: 'Jadlog', loggi: 'Loggi', jt: 'J&T' };
+const quotes = new Map();
+async function frete(route, body) {
+  const headers = { 'content-type': 'application/json' };
+  if (user) headers.authorization = 'Bearer ' + await user.getIdToken();
+  const res = await fetch(`${window.FRETE_URL}/${route}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'O servidor de frete não respondeu.');
+  return data;
+}
+// devolve { list } pronto, { error } ou null enquanto carrega (e redesenha o carrinho quando chega)
+function quoteFor(g) {
+  if (cep.length !== 8) return null;
+  if (!window.FRETE_URL) return { list: simulated(cep, g.items.length) };
+  const from = g.items.find(l => l.zip)?.zip, key = `${from}-${cep}-${g.items.length}`, old = quotes.get(g.seller);
+  if (old?.key === key) return old.list || old.error ? old : null;
+  if (!from) return { error: 'O vendedor ainda não informou o CEP de envio.' };
+  const q = { key }; quotes.set(g.seller, q);
+  frete('quote', { from, to: cep, count: g.items.length })
+    .then(list => Object.keys(list).length ? q.list = list : q.error = 'Nenhuma transportadora atende esse CEP.')
+    .catch(e => { console.error(e); q.error = 'Não consegui cotar o frete. Toque em Calcular para tentar de novo.'; })
+    .finally(() => { if (tab === 'cart') drawCart(); });
+  return null;
+}
+const wayOf = (g, list) => list[shipping.get(g.seller)] ? shipping.get(g.seller) : Object.keys(list)[0];
 function totals() {
   let items = 0, ship = 0, pending = false;
   for (const g of cartData) {
     items += g.items.reduce((a, l) => a + l.price, 0);
-    const way = shipping.get(g.seller) || 'pac';
-    cep.length === 8 ? ship += freight(cep, g.items.length)[way][1] : pending = true;
+    const q = quoteFor(g);
+    q?.list ? ship += q.list[wayOf(g, q.list)][1] : pending = true;
   }
   return { items, ship, pending };
 }
@@ -126,20 +151,27 @@ async function cartView() {
 function drawCart() {
   if (!cartData.length) { $('#view').innerHTML = empty('Seu carrinho está vazio', 'Toque em Comprar em um anúncio. Dá para juntar vendedores diferentes.', '<a class="btn pri" data-link href="mercado">Ver o mercado</a>'); return; }
   const t = totals(), n = cartData.reduce((a, g) => a + g.items.length, 0);
-  $('#view').innerHTML = `<h2>Carrinho de compras</h2><div class="cart"><div class="cepbox"><form id="cepform"><label for="cepin">Seu CEP, para calcular o frete</label><div class="cepline"><input id="cepin" name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="90000-000" value="${esc(cep)}"><button>Calcular</button></div></form><p class="mut">Frete simulado: os valores ainda não vêm de uma transportadora.</p></div><div class="stores">${cartData.map(g => {
-    const way = shipping.get(g.seller) || 'pac', quote = cep.length === 8 ? freight(cep, g.items.length) : null;
+  $('#view').innerHTML = `<h2>Carrinho de compras</h2><div class="cart"><div class="cepbox"><form id="cepform"><label for="cepin">Seu CEP, para calcular o frete</label><div class="cepline"><input id="cepin" name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="90000-000" value="${esc(cep)}"><button>Calcular</button></div></form>${window.FRETE_URL ? '' : '<p class="mut">Frete simulado: os valores ainda não vêm de uma transportadora.</p>'}</div><div class="stores">${cartData.map(g => {
+    const q = quoteFor(g), way = q?.list && wayOf(g, q.list);
     return `<section class="store"><div class="seller">${avatar(g.p.photo)}<div><b>${NAME.test(g.p.username) ? `<a data-link href="${esc(g.p.username)}">${esc(g.p.name || g.p.username)}</a>` : esc(g.p.name || 'Vendedor')}</b><small>${flag(g.p.city)}${esc(g.p.city)}</small></div><span class="price">${brl(g.items.reduce((a, l) => a + l.price, 0))}</span></div>
     ${g.items.map(l => `<div class="line citem">${thumbBox(byId.get(l.key) || [], thumb(l))}<div><b>${byId.has(l.key) ? `<a data-link href="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}</b><span class="tag">${esc(l.cond)}</span><span class="price">${brl(l.price)}</span>${picCount(l) ? `<button class="quiet" data-s="photos" data-id="${esc(l.id)}">${icon('image')}Ver fotos</button>` : ''}</div><button class="quiet" data-s="uncart" data-id="${esc(l.id)}" aria-label="Tirar ${esc(l.name)} do carrinho" title="Tirar do carrinho">${icon('trash')}</button></div>`).join('')}
-    <div class="ship" role="radiogroup" aria-label="Frete deste vendedor">${['pac', 'sedex'].map(id => { const q = quote?.[id] || [{ pac: 'PAC', sedex: 'SEDEX' }[id], null, 0]; return `<label><input type="radio" name="ship-${esc(g.seller)}" value="${id}" data-seller="${esc(g.seller)}" ${way === id ? 'checked' : ''}>${q[0]}${q[1] == null ? '' : ': ' + (q[1] ? brl(q[1]) + `, ${q[2]} dias úteis` : 'grátis')}</label>`; }).join('')}</div></section>`;
+    ${q?.list ? `<div class="ship" role="radiogroup" aria-label="Frete deste vendedor">${Object.entries(q.list).map(([id, [name, price, days]]) => `<label><input type="radio" name="ship-${esc(g.seller)}" value="${esc(id)}" data-seller="${esc(g.seller)}" ${way === id ? 'checked' : ''}>${esc(name)}: ${brl(price)}, ${days} dias úteis</label>`).join('')}</div>` : `<p class="mut">${esc(q?.error || (cep.length === 8 ? 'Calculando o frete…' : 'Informe o CEP para ver o frete.'))}</p>`}</section>`;
   }).join('')}</div>
   <aside class="summary">
     <dl><dt>${n} ${n > 1 ? 'itens' : 'item'}</dt><dd>${brl(t.items)}</dd><dt>Frete (${cartData.length} ${cartData.length > 1 ? 'vendedores' : 'vendedor'})</dt><dd>${t.pending ? 'informe o CEP' : brl(t.ship)}</dd><dt><b>Total</b></dt><dd><b>${brl(t.items + t.ship)}</b></dd></dl>
     <button class="pri" data-s="checkout">Fechar compra</button></aside></div>`;
 }
+const shipZip = c => c.slice(0, 5) + '000'; // o anúncio é público: leva só a região do CEP
+async function syncZip() {
+  if (!cad?.cep) return;
+  try {
+    const stale = (await listings().where('seller', '==', user.uid).get()).docs.filter(d => d.data().zip !== shipZip(cad.cep));
+    await Promise.all(stale.map(d => listings().doc(d.id).update({ zip: shipZip(cad.cep) })));
+  } catch (e) { console.error(e); }
+}
 /* ---------- pedidos: orders/{id do anúncio}. Um anúncio = uma miniatura = um pedido por vez ---------- */
 const orderDoc = id => fs.collection('orders').doc(id);
 const STATUS = { novo: 'Aguardando o vendedor', aceito: 'Aguardando pagamento e envio', enviado: 'Enviado', recebido: 'Recebido', cancelado: 'Cancelado' };
-const WAYS = { pac: 'PAC', sedex: 'SEDEX' };
 const busyAd = id => orders.some(o => o.id === id && ['novo', 'aceito'].includes(o.status));
 const busyMsg = () => say('Este anúncio tem um pedido em andamento.', ['pedidos', 'Ver pedidos']);
 function checkout() {
@@ -156,11 +188,14 @@ async function placeOrders(button) {
   button.disabled = true;
   let done = 0, lost = 0;
   for (const g of cartData) {
-    const way = shipping.get(g.seller) || 'pac';
-    let ship = Math.round(freight(cep, g.items.length)[way][1] * 100) / 100; // o frete do vendedor vai no primeiro pedido que der certo
+    const q = quoteFor(g);
+    if (!q?.list) { lost += g.items.length; continue; }
+    const way = wayOf(g, q.list), group = fs.collection('orders').doc().id, { name, street, number, complement, district, city, uf } = cad;
+    let ship = Math.round(q.list[way][1] * 100) / 100; // o frete do vendedor vai no primeiro pedido que der certo
     for (const l of g.items) {
       const b = fs.batch();
-      b.set(orderDoc(l.id), { buyer: user.uid, seller: l.seller, key: l.key, name: l.name, price: l.price, cond: l.cond, way, ship, status: 'novo', at: now(), doc: cad.doc, address: address(cad) });
+      b.set(orderDoc(l.id), { buyer: user.uid, seller: l.seller, key: l.key, name: l.name, price: l.price, cond: l.cond, way, ship, status: 'novo', at: now(), doc: cad.doc, address: address(cad), group,
+        to: { name, street, number, complement, district, city, uf, cep: cad.cep } });
       b.update(listings().doc(l.id), { reserved: true });
       try { await b.commit(); done++; ship = 0; cartIds = cartIds.filter(x => x !== l.id); }
       catch (e) { console.error(e); lost++; } // outra pessoa pediu antes, ou o preço mudou
@@ -176,18 +211,50 @@ function orderCard(o) {
   if (selling) {
     note = `<p class="address">${esc(o.address)}<br>CPF/CNPJ ${esc(o.doc)}</p>`;
     if (o.status === 'novo') acts = btn('oaccept', 'Aceitar pedido', 'pri') + btn('ocancel', 'Recusar');
-    if (o.status === 'aceito') { note += '<p class="mut">Confira o Pix na sua conta antes de enviar.</p>'; acts = `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
+    if (o.status === 'aceito') { note += '<p class="mut">Confira o Pix na sua conta antes de enviar.</p>'; acts = (window.FRETE_URL && o.to ? o.label ? btn('oprint', 'Imprimir etiqueta') : role === 'admin' ? btn('olabel', 'Gerar etiqueta') : '' : '') + `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" value="${esc(tracked.get(o.label)?.tracking)}" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
   } else {
     if (o.status === 'novo') acts = btn('ocancel', 'Cancelar pedido');
     if (o.status === 'aceito') note = `<p>Pague <b>${brl(o.price + o.ship)}</b> por Pix para:<br><b class="pix">${esc(o.pix)}</b></p>`;
     if (o.status === 'enviado') acts = btn('odone', 'Recebi a miniatura', 'pri');
   }
-  return `<section class="store"><div class="line"><div><b>${byId.has(o.key) ? `<a data-link href="${esc(o.key)}">${esc(o.name)}</a>` : esc(o.name)}</b><small>${esc(o.cond)}, ${brl(o.price)}${o.ship ? ` + ${WAYS[o.way]} ${brl(o.ship)}` : ''}</small></div><span class="tag">${STATUS[o.status]}</span></div>${note}${o.tracking ? `<p>Rastreio: <b>${esc(o.tracking)}</b></p>` : ''}${acts ? `<div class="row">${acts}</div>` : ''}</section>`;
+  return `<section class="store"><div class="line"><div><b>${byId.has(o.key) ? `<a data-link href="${esc(o.key)}">${esc(o.name)}</a>` : esc(o.name)}</b><small>${esc(o.cond)}, ${brl(o.price)}${o.ship ? ` + ${WAYS[o.way]} ${brl(o.ship)}` : ''}</small></div><span class="tag">${STATUS[o.status]}</span></div>${note}${trackLine(o)}${acts ? `<div class="row">${acts}</div>` : ''}</section>`;
+}
+// situação da etiqueta: consultada ao abrir Pedidos, uma vez por visita
+const tracked = new Map();
+const SHIP = { pending: 'aguardando pagamento', released: 'etiqueta paga', generated: 'etiqueta gerada', posted: 'postado', delivered: 'entregue', canceled: 'cancelada' };
+function trackLine(o) {
+  const t = tracked.get(o.label), code = o.tracking || t?.tracking;
+  return (code ? `<p>Rastreio: <b class="pix">${esc(code)}</b></p>` : '') + (t?.status ? `<p>Transporte: <b>${SHIP[t.status] || esc(t.status)}</b></p>` : '');
+}
+function track(o) {
+  if (!window.FRETE_URL || !o.label || tracked.has(o.label)) return;
+  tracked.set(o.label, {});
+  frete('track', { ids: [o.id] }).then(t => { tracked.set(o.label, t); if (tab === 'orders' && !document.activeElement?.matches('input')) ordersView(); })
+    .catch(e => console.error(e));
+}
+const pack = o => orders.filter(x => x.seller === o.seller && x.buyer === o.buyer && x.group === o.group && x.status === 'aceito').map(x => x.id);
+async function labelAction(s, id, button) {
+  const o = orders.find(x => x.id === id); if (!o) return;
+  if (s === 'olabel' && !confirm(`Gerar a etiqueta de ${pack(o).length} item(ns)? O valor sai do saldo da carteira SuperFrete.`)) return;
+  const tab_ = s === 'oprint' ? window.open('', '_blank') : null; // aberta já no toque, senão o celular bloqueia
+  button.disabled = true;
+  try {
+    if (s === 'olabel') {
+      const { label } = await frete('label', { ids: pack(o) });
+      orders.forEach(x => { if (pack(o).includes(x.id)) x.label = label; }); tracked.delete(label); ordersView(); say('Etiqueta gerada.');
+    } else {
+      const { url } = await frete('print', { ids: [id] });
+      if (!/^https:\/\//.test(url)) throw new Error('Endereço da etiqueta inválido.');
+      tab_ ? (tab_.opener = null, tab_.location = url) : location.assign(url);
+    }
+  } catch (e) { tab_?.close(); console.error(e); say(e.message); }
+  button.disabled = false;
 }
 function ordersView() {
   if (!fs || !authReady) { $('#view').innerHTML = '<p>Carregando…</p>'; return; }
   if (!user) { $('#view').innerHTML = empty('Seus pedidos ficam na sua conta', 'Entre para ver compras e vendas.', '<button class="pri" data-s="login">Entrar com o Google</button>'); return; }
   const list = (title, mine_, none) => { const l = orders.filter(o => o[mine_] === user.uid).sort((a, b) => b.at - a.at); return `<h3>${title}</h3>${l.length ? l.map(orderCard).join('') : `<p class="mut">${none}</p>`}`; };
+  orders.forEach(track);
   $('#view').innerHTML = `<div class="narrow"><h2>Pedidos</h2>${list('Vendas', 'seller', 'Ninguém pediu seus anúncios ainda.')}${list('Compras', 'buyer', 'Você ainda não comprou.')}</div>`;
 }
 function watchOrders(uid) {
@@ -210,7 +277,7 @@ async function orderAction(s, id) {
     } else if (s === 'odone') {
       const patch = { status: 'recebido' };
       await set(patch).commit(); done({ patch, text: 'Recebimento confirmado.' });
-    } else if (s === 'ocancel' && confirm('Cancelar este pedido?')) {
+    } else if (s === 'ocancel' && confirm(o.label ? 'Cancelar este pedido? Cancele também a etiqueta no site da SuperFrete para receber o saldo de volta.' : 'Cancelar este pedido?')) {
       const patch = { status: 'cancelado' }, b = set(patch), ad = listings().doc(id);
       if ((await ad.get()).exists) b.update(ad, { reserved: false }); // o anúncio volta a aparecer
       await b.commit(); done({ patch, text: 'Pedido cancelado.' });
@@ -237,7 +304,7 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'cepform') return; e.preventDefault();
   const v = e.target.cep.value.replace(/\D/g, '');
   if (v.length !== 8) return say('Digite um CEP com 8 números.');
-  cep = v; drawCart();
+  cep = v; quotes.clear(); drawCart();
 });
 const now = () => Date.now();
 
@@ -328,7 +395,7 @@ function startCloud() {
       redraw(); if (first) { first = false; importOld(); }
     }, failed));
     unsub.push(mine().collection('sales').onSnapshot(q => { sales = q.docs.map(d => d.data()); redraw(); }, failed));
-    watchOrders(u.uid);
+    watchOrders(u.uid); syncZip();
     authReady = true; showMe();
     needsName() ? go('editar-perfil', true) : render();
   });
@@ -567,7 +634,7 @@ document.addEventListener('submit', e => {
   if (['name', 'street', 'number', 'district', 'city'].some(k => !v[k])) return say('Preencha todos os campos do endereço.');
   cad = { ...v, ok: now() }; cep = v.cep;
   mine().collection('private').doc('cadastro').set(cad).then(() => fs.collection('contacts').doc(user.uid).delete()).catch(failed);
-  say('Dados salvos.');
+  syncZip(); say('Dados salvos.');
 });
 
 /* ---------- página inicial: slides (Firestore) e vistos recentemente (neste aparelho) ---------- */
@@ -772,6 +839,7 @@ document.addEventListener('click', async e => {
   else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#ufflag').innerHTML = flag(t.dataset.v); f.querySelector('#towns').innerHTML = ''; }
   else if (s === 'order') placeOrders(t);
   else if (['oaccept', 'ocancel', 'odone'].includes(s)) orderAction(s, id);
+  else if (s === 'olabel' || s === 'oprint') labelAction(s, id, t);
   else if (s === 'report') { if (need()) fs.collection('reports').add({ ad: id, by: user.uid, at: now() }).then(() => say('Denúncia enviada.'), failed); }
   else if (s === 'unlist') {
     if (busyAd(id)) return busyMsg();
@@ -801,7 +869,7 @@ document.addEventListener('submit', async e => {
   if (f.id === 'adform') {
     const { k, i } = f.dataset, ref = listings().doc(), list = units(k).map(x => ({ ...x }));
     list[+i].l = ref.id;
-    const ad = { seller: user.uid, key: k, name: byId.get(k)[F.name], price, cond: f.cond.value, note: f.note.value.trim(), img: picks[0]?.thumb || (can.photo() && photos.get(k)) || '', pics: picks.length, at: now() };
+    const ad = { seller: user.uid, key: k, name: byId.get(k)[F.name], price, cond: f.cond.value, note: f.note.value.trim(), img: picks[0]?.thumb || (can.photo() && photos.get(k)) || '', pics: picks.length, at: now(), zip: shipZip(cad.cep) };
     if (change(k, () => setUnits(k, list), b => { b.set(ref, ad); picks.forEach((x, n) => b.set(photosOf(ref.id).doc(String(n)), { img: x.full })); })) { picks = []; $('#dlg').close(); render(); say('Anúncio publicado.'); }
   } else if (f.id === 'priceform') {
     listings().doc(f.dataset.id).update({ price }).then(() => { $('#dlg').close(); render(); say('Preço alterado.'); }, failed);

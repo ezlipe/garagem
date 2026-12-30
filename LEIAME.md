@@ -57,7 +57,7 @@ As bandeiras dos estados vêm do pacote [flags-brasil](https://github.com/Strate
 ## Fotos do vendedor e carrinho
 
 - Até 6 fotos por anúncio, guardadas em `listings/{id}/photos`.
-- O carrinho fica no aparelho. O frete é simulado.
+- O carrinho fica no aparelho. O frete é cotado pelo servidor abaixo; sem ele, é simulado.
 - Pedidos ficam em `orders/{id do anúncio}`: o vendedor aceita (o comprador vê a chave Pix), envia com rastreio, o comprador confirma. O pagamento é direto por Pix; o site não segura o dinheiro.
 
 ## Detalhes do modelo
@@ -68,3 +68,22 @@ O `build.py` também gera `details.json` (primeira versão do molde, descrição
 - **Foto ilustrativa:** quando a wiki usa a mesma imagem em versões de cores diferentes, o site avisa. Confira a cor na ficha.
 - **Pneu:** a fonte não informa. Regra em `tire()` (build.py): mainline de 2013 em diante é plástico, menos o STH; nos outros casos, código de roda RR é borracha.
 - **Lote (A–Q):** vem das listas do 164custom (`build.py`, cache `lotes.json`). Só mainline, e só os anos que o site publica.
+
+## Frete e etiquetas (SuperFrete)
+
+O token da SuperFrete não pode ficar no site. Ele fica num Cloudflare Worker (plano gratuito).
+
+1. Na SuperFrete, ambiente de teste (https://sandbox.superfrete.com): Integrações > Nova integração > API > Gerar token.
+2. Em https://dash.cloudflare.com: Workers e Pages > Criar > Worker (modelo "Hello World"). Depois de publicar, "Editar código", apague tudo, cole `worker/frete.js` e publique.
+3. No Worker, Configurações > Variáveis e segredos:
+   - `SUPERFRETE_TOKEN` (tipo **Secret**)
+   - `FIREBASE_PROJECT`: `projectId` do `config.js`
+   - `FIREBASE_KEY`: `apiKey` do `config.js`
+   - `CONTACT`: um e-mail seu
+   - `LABEL_SELLERS`: e-mails que podem gerar etiquetas (gasta o saldo da sua carteira)
+4. Coloque o endereço do Worker em `FRETE_URL`, no `config.js`.
+5. Publique o `firestore.rules`.
+
+Para valer de verdade: troque o token pelo de produção e crie `SUPERFRETE_URL` = `https://api.superfrete.com`.
+
+O botão "Gerar etiqueta" aparece para o administrador, em pedidos aceitos. O anúncio guarda só a região do CEP de quem vende (final 000); a etiqueta usa o CEP completo.
