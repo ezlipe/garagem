@@ -4,7 +4,7 @@ self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || (url.origin !== location.origin && !url.href.startsWith('https://www.gstatic.com/firebasejs/'))) return;
-  e.respondWith(caches.open('garagem-v12').then(async c => {
+  e.respondWith(caches.open('garagem-v13').then(async c => {
     const net = async () => {
       const res = await fetch(e.request);
       if (res.ok) await c.put(e.request, res.clone());

@@ -1,5 +1,5 @@
 // login, sincronização, perfis e mercado. Usa as variáveis do index.html.
-let fs = null, user = null, profile = null, cad = null, unsub = [], market = [], mq = '', mcond = '', phone = '', authReady = false, loaded = false; // o telefone fica fora do perfil público
+let fs = null, user = null, profile = null, cad = null, unsub = [], market = [], mq = '', mcond = '', authReady = false, loaded = false, orders = [];
 
 // níveis: admin (dono do site) > moderador > colaborador > usuário. As regras do Firestore conferem tudo no servidor.
 const ADMIN = '93f83e823f452aac1ffb625648a53f817c313796c3f76246d527bfae179096e7'; // SHA-256 do e-mail do administrador, para não expor o endereço no repositório
@@ -18,7 +18,7 @@ async function myRole(u) {
 
 // o nome de usuário vira o endereço do perfil (as regras do Firestore repetem estas duas checagens)
 const NAME = /^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/;
-const RESERVED = ['carrinho', 'garagem', 'escanear', 'mercado', 'vendidos', 'editar-perfil', 'catalogo', 'cadastro', 'admin', 'perfil', 'login', 'sair', 'index', 'config', 'social', 'manifest', 'ajuda'];
+const RESERVED = ['carrinho', 'garagem', 'escanear', 'mercado', 'vendidos', 'editar-perfil', 'catalogo', 'cadastro', 'admin', 'pedidos', 'perfil', 'login', 'sair', 'index', 'config', 'social', 'manifest', 'ajuda'];
 const needsName = () => !!user && loaded && !profile?.username;
 // bandeiras dos estados (domínio público), do pacote flags-brasil
 const flag = city => { const uf = / - ([A-Z]{2})$/.exec(city || '')?.[1]; return uf ? `<img class="flag" src="https://cdn.jsdelivr.net/npm/flags-brasil@0.3.0/flags/uf/${uf.toLowerCase()}.svg" alt="" onerror="this.remove()">` : ''; };
@@ -98,14 +98,14 @@ function toggleCart(id) {
 // frete fictício, até integrar uma cotação de verdade
 function freight(zip, count) {
   const z = +zip[0], pac = 18 + z * 2 + (count - 1) * 2.5;
-  return { pac: ['PAC', pac, 5 + z], sedex: ['SEDEX', pac * 1.7, 2 + Math.ceil(z / 3)], maos: ['Retirar em mãos', 0, 0] };
+  return { pac: ['PAC', pac, 5 + z], sedex: ['SEDEX', pac * 1.7, 2 + Math.ceil(z / 3)] };
 }
 function totals() {
   let items = 0, ship = 0, pending = false;
   for (const g of cartData) {
     items += g.items.reduce((a, l) => a + l.price, 0);
     const way = shipping.get(g.seller) || 'pac';
-    if (way !== 'maos') cep.length === 8 ? ship += freight(cep, g.items.length)[way][1] : pending = true;
+    cep.length === 8 ? ship += freight(cep, g.items.length)[way][1] : pending = true;
   }
   return { items, ship, pending };
 }
@@ -115,9 +115,9 @@ async function cartView() {
   view.innerHTML = '<p>Carregando o carrinho…</p>';
   try {
     const found_ = await Promise.all(cartIds.map(async id => ({ id, d: await listings().doc(id).get() })));
-    const gone = found_.filter(x => !x.d.exists && !x.d.metadata?.fromCache).map(x => x.id);
-    if (gone.length) { cartIds = cartIds.filter(x => !gone.includes(x)); saveCart(); say(`${gone.length} anúncio(s) saíram do ar e foram tirados do carrinho.`); }
-    const items = found_.filter(x => x.d.exists).map(x => ({ ...x.d.data(), id: x.id, price: Number(x.d.data().price) }));
+    const gone = found_.filter(x => x.d.data()?.reserved || (!x.d.exists && !x.d.metadata?.fromCache)).map(x => x.id);
+    if (gone.length) { cartIds = cartIds.filter(x => !gone.includes(x)); saveCart(); say(`${gone.length} anúncio(s) não estão mais à venda e saíram do carrinho.`); }
+    const items = found_.filter(x => x.d.exists && !x.d.data().reserved).map(x => ({ ...x.d.data(), id: x.id, price: Number(x.d.data().price) }));
     const sellers = [...new Set(items.map(l => l.seller))];
     cartData = await Promise.all(sellers.map(async seller => ({ seller, p: (await fs.collection('profiles').doc(seller).get()).data() || {}, items: items.filter(l => l.seller === seller) })));
     if (tab === 'cart') drawCart();
@@ -130,29 +130,108 @@ function drawCart() {
     const way = shipping.get(g.seller) || 'pac', quote = cep.length === 8 ? freight(cep, g.items.length) : null;
     return `<section class="store"><div class="seller">${avatar(g.p.photo)}<div><b>${NAME.test(g.p.username) ? `<a data-link href="${esc(g.p.username)}">${esc(g.p.name || g.p.username)}</a>` : esc(g.p.name || 'Vendedor')}</b><small>${flag(g.p.city)}${esc(g.p.city)}</small></div><span class="price">${brl(g.items.reduce((a, l) => a + l.price, 0))}</span></div>
     ${g.items.map(l => `<div class="line citem">${thumbBox(byId.get(l.key) || [], thumb(l))}<div><b>${byId.has(l.key) ? `<a data-link href="${esc(l.key)}">${esc(l.name)}</a>` : esc(l.name)}</b><span class="tag">${esc(l.cond)}</span><span class="price">${brl(l.price)}</span>${picCount(l) ? `<button class="quiet" data-s="photos" data-id="${esc(l.id)}">${icon('image')}Ver fotos</button>` : ''}</div><button class="quiet" data-s="uncart" data-id="${esc(l.id)}" aria-label="Tirar ${esc(l.name)} do carrinho" title="Tirar do carrinho">${icon('trash')}</button></div>`).join('')}
-    <div class="ship" role="radiogroup" aria-label="Frete deste vendedor">${['pac', 'sedex', 'maos'].map(id => { const q = quote?.[id] || [{ pac: 'PAC', sedex: 'SEDEX', maos: 'Retirar em mãos' }[id], id === 'maos' ? 0 : null, 0]; return `<label><input type="radio" name="ship-${esc(g.seller)}" value="${id}" data-seller="${esc(g.seller)}" ${way === id ? 'checked' : ''}>${q[0]}${q[1] == null ? '' : ': ' + (q[1] ? brl(q[1]) + `, ${q[2]} dias úteis` : 'grátis')}</label>`; }).join('')}</div></section>`;
+    <div class="ship" role="radiogroup" aria-label="Frete deste vendedor">${['pac', 'sedex'].map(id => { const q = quote?.[id] || [{ pac: 'PAC', sedex: 'SEDEX' }[id], null, 0]; return `<label><input type="radio" name="ship-${esc(g.seller)}" value="${id}" data-seller="${esc(g.seller)}" ${way === id ? 'checked' : ''}>${q[0]}${q[1] == null ? '' : ': ' + (q[1] ? brl(q[1]) + `, ${q[2]} dias úteis` : 'grátis')}</label>`; }).join('')}</div></section>`;
   }).join('')}</div>
   <aside class="summary">
     <dl><dt>${n} ${n > 1 ? 'itens' : 'item'}</dt><dd>${brl(t.items)}</dd><dt>Frete (${cartData.length} ${cartData.length > 1 ? 'vendedores' : 'vendedor'})</dt><dd>${t.pending ? 'informe o CEP' : brl(t.ship)}</dd><dt><b>Total</b></dt><dd><b>${brl(t.items + t.ship)}</b></dd></dl>
     <button class="pri" data-s="checkout">Fechar compra</button></aside></div>`;
 }
-// sem pagamento no site ainda: o pedido segue pelo WhatsApp de cada vendedor
-async function checkout() {
+/* ---------- pedidos: orders/{id do anúncio}. Um anúncio = uma miniatura = um pedido por vez ---------- */
+const orderDoc = id => fs.collection('orders').doc(id);
+const STATUS = { novo: 'Aguardando o vendedor', aceito: 'Aguardando pagamento e envio', enviado: 'Enviado', recebido: 'Recebido', cancelado: 'Cancelado' };
+const WAYS = { pac: 'PAC', sedex: 'SEDEX' };
+const busyAd = id => orders.some(o => o.id === id && ['novo', 'aceito'].includes(o.status));
+const busyMsg = () => say('Este anúncio tem um pedido em andamento.', ['pedidos', 'Ver pedidos']);
+function checkout() {
   if (!need()) return;
   if (totals().pending) return say('Informe o CEP e calcule o frete antes de fechar.');
   if (!cadOk()) return askCad('Preencha seus dados de cadastro antes de fechar a compra.');
-  if (cartData.some(g => shipping.get(g.seller) !== 'maos') && cep !== cad.cep) return say('O CEP do frete é diferente do seu endereço. Ajuste o CEP ou o cadastro.');
-  try {
-    const rows = await Promise.all(cartData.map(async g => {
-      const phone_ = (await fs.collection('contacts').doc(g.seller).get()).data()?.whatsapp, way = shipping.get(g.seller) || 'pac';
-      const q = freight(cep.length === 8 ? cep : '00000000', g.items.length)[way];
-      const sum = g.items.reduce((a, l) => a + l.price, 0) + q[1];
-      const text = `Olá! Quero comprar na G164:\n${g.items.map(l => `- ${l.name} (${l.cond}): ${brl(l.price)}`).join('\n')}\n${q[0]}${q[1] ? `, frete estimado ${brl(q[1])}, CEP ${cep}` : ''}\nTotal estimado: ${brl(sum)}${way === 'maos' ? '' : `\n\nEntregar para:\n${address(cad)}`}`;
-      return `<div class="line"><div><b>${esc(g.p.name || 'Vendedor')}</b><small>${g.items.length} ${g.items.length > 1 ? 'itens' : 'item'}, ${brl(sum)}</small></div>${phone_ ? `<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${esc(phone_.replace(/\D/g, ''))}?text=${encodeURIComponent(text)}">${icon('chat')}Enviar pedido</a>` : '<span class="mut">Sem WhatsApp cadastrado</span>'}</div>`;
-    }));
-    dialog(`<h2>Fechar compra</h2><p>O pagamento dentro do site ainda não existe. Envie o pedido a cada vendedor para combinar pagamento e envio.</p><p class="mut">Quando há envio, a mensagem leva seu nome e endereço. Confira antes de enviar.</p>${rows.join('')}`);
-  } catch (e) { console.error(e); say('Não consegui montar o pedido. Confira a internet.'); }
+  if (cep !== cad.cep) return say('O CEP do frete é diferente do seu endereço. Ajuste o CEP ou o cadastro.');
+  if (cartData.some(g => g.seller === user.uid)) return say('Tire do carrinho os seus próprios anúncios.');
+  const t = totals();
+  dialog(`<h2>Confirmar pedido</h2><p>Total: <b>${brl(t.items + t.ship)}</b></p><p class="address">${esc(address(cad))}</p><p>Cada vendedor recebe seu nome, CPF/CNPJ e endereço. Quando ele aceitar, a chave Pix aparece em Pedidos.</p><p class="mut">O pagamento vai direto para o vendedor: o site não segura o dinheiro.</p><button class="pri" data-s="order">Fazer pedido</button>`);
 }
+async function placeOrders(button) {
+  if (!navigator.onLine) return say('Sem internet. O pedido precisa de conexão.');
+  button.disabled = true;
+  let done = 0, lost = 0;
+  for (const g of cartData) {
+    const way = shipping.get(g.seller) || 'pac';
+    let ship = Math.round(freight(cep, g.items.length)[way][1] * 100) / 100; // o frete do vendedor vai no primeiro pedido que der certo
+    for (const l of g.items) {
+      const b = fs.batch();
+      b.set(orderDoc(l.id), { buyer: user.uid, seller: l.seller, key: l.key, name: l.name, price: l.price, cond: l.cond, way, ship, status: 'novo', at: now(), doc: cad.doc, address: address(cad) });
+      b.update(listings().doc(l.id), { reserved: true });
+      try { await b.commit(); done++; ship = 0; cartIds = cartIds.filter(x => x !== l.id); }
+      catch (e) { console.error(e); lost++; } // outra pessoa pediu antes, ou o preço mudou
+    }
+  }
+  saveCart(); $('#dlg').close();
+  if (done) { go('pedidos'); say(lost ? `${done} pedido(s) feito(s). ${lost} não deu: confira o carrinho.` : 'Pedido feito. Aguarde o vendedor aceitar.'); }
+  else say('Não consegui fazer o pedido. O anúncio pode ter mudado ou já ter sido pedido.');
+}
+function orderCard(o) {
+  const selling = o.seller === user.uid, btn = (s, t, cls = '') => `<button class="${cls}" data-s="${s}" data-id="${esc(o.id)}">${t}</button>`;
+  let acts = '', note = '';
+  if (selling) {
+    note = `<p class="address">${esc(o.address)}<br>CPF/CNPJ ${esc(o.doc)}</p>`;
+    if (o.status === 'novo') acts = btn('oaccept', 'Aceitar pedido', 'pri') + btn('ocancel', 'Recusar');
+    if (o.status === 'aceito') { note += '<p class="mut">Confira o Pix na sua conta antes de enviar.</p>'; acts = `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
+  } else {
+    if (o.status === 'novo') acts = btn('ocancel', 'Cancelar pedido');
+    if (o.status === 'aceito') note = `<p>Pague <b>${brl(o.price + o.ship)}</b> por Pix para:<br><b class="pix">${esc(o.pix)}</b></p>`;
+    if (o.status === 'enviado') acts = btn('odone', 'Recebi a miniatura', 'pri');
+  }
+  return `<section class="store"><div class="line"><div><b>${byId.has(o.key) ? `<a data-link href="${esc(o.key)}">${esc(o.name)}</a>` : esc(o.name)}</b><small>${esc(o.cond)}, ${brl(o.price)}${o.ship ? ` + ${WAYS[o.way]} ${brl(o.ship)}` : ''}</small></div><span class="tag">${STATUS[o.status]}</span></div>${note}${o.tracking ? `<p>Rastreio: <b>${esc(o.tracking)}</b></p>` : ''}${acts ? `<div class="row">${acts}</div>` : ''}</section>`;
+}
+function ordersView() {
+  if (!fs || !authReady) { $('#view').innerHTML = '<p>Carregando…</p>'; return; }
+  if (!user) { $('#view').innerHTML = empty('Seus pedidos ficam na sua conta', 'Entre para ver compras e vendas.', '<button class="pri" data-s="login">Entrar com o Google</button>'); return; }
+  const list = (title, mine_, none) => { const l = orders.filter(o => o[mine_] === user.uid).sort((a, b) => b.at - a.at); return `<h3>${title}</h3>${l.length ? l.map(orderCard).join('') : `<p class="mut">${none}</p>`}`; };
+  $('#view').innerHTML = `<div class="narrow"><h2>Pedidos</h2>${list('Vendas', 'seller', 'Ninguém pediu seus anúncios ainda.')}${list('Compras', 'buyer', 'Você ainda não comprou.')}</div>`;
+}
+function watchOrders(uid) {
+  const got = {};
+  for (const side of ['buyer', 'seller']) unsub.push(fs.collection('orders').where(side, '==', uid).onSnapshot(q => {
+    got[side] = q.docs.map(d => ({ ...d.data(), id: d.id }));
+    orders = [...(got.buyer || []), ...(got.seller || [])];
+    showMe(); if (tab === 'orders' && !document.activeElement?.matches('input')) ordersView();
+  }, e => console.error(e)));
+}
+async function orderAction(s, id) {
+  const o = orders.find(x => x.id === id); if (!o) return;
+  const set = (patch, b = fs.batch()) => { b.update(orderDoc(id), patch); return b; };
+  const done = msg => { Object.assign(o, msg.patch); ordersView(); showMe(); say(msg.text); };
+  try {
+    if (s === 'oaccept') {
+      if (!cad?.pix) return askCad('Cadastre sua chave Pix antes de aceitar pedidos.');
+      const patch = { status: 'aceito', pix: cad.pix };
+      await set(patch).commit(); done({ patch, text: 'Pedido aceito. O comprador já vê sua chave Pix.' });
+    } else if (s === 'odone') {
+      const patch = { status: 'recebido' };
+      await set(patch).commit(); done({ patch, text: 'Recebimento confirmado.' });
+    } else if (s === 'ocancel' && confirm('Cancelar este pedido?')) {
+      const patch = { status: 'cancelado' }, b = set(patch), ad = listings().doc(id);
+      if ((await ad.get()).exists) b.update(ad, { reserved: false }); // o anúncio volta a aparecer
+      await b.commit(); done({ patch, text: 'Pedido cancelado.' });
+    }
+  } catch (e) { failed(e); }
+}
+// enviar encerra a venda: sai da garagem, entra em Vendidos e no histórico de preços
+function shipOrder(id, tracking) {
+  const o = orders.find(x => x.id === id); if (!o) return;
+  const list = units(o.key).map(x => ({ ...x })), n = list.findIndex(x => x.l === id);
+  const patch = { status: 'enviado', tracking };
+  if (n < 0) return orderDoc(id).update(patch).then(() => { Object.assign(o, patch); ordersView(); }, failed);
+  const [gone] = list.splice(n, 1);
+  const sale = { id: fs.collection('history').doc().id, key: o.key, name: o.name, paid: gone.p, price: o.price, date: now(), cond: o.cond, h: true };
+  Object.assign(o, patch);
+  if (change(o.key, () => { setUnits(o.key, list); sales = [...sales, sale]; }, b => { b.update(orderDoc(id), patch); b.set(mine().collection('sales').doc(sale.id), sale); publish(b, sale); dropListing(b, id); })) { ordersView(); showMe(); say('Envio registrado. A venda está em Vendidos.'); }
+}
+document.addEventListener('submit', e => {
+  if (!e.target.matches('.shipform')) return; e.preventDefault();
+  shipOrder(e.target.dataset.id, e.target.elements.tracking.value.trim());
+});
 document.addEventListener('change', e => { if (e.target.dataset?.seller) { shipping.set(e.target.dataset.seller, e.target.value); drawCart(); } });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'cepform') return; e.preventDefault();
@@ -223,16 +302,17 @@ function startCloud() {
   fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   firebase.auth().onAuthStateChanged(async u => {
     unsub.forEach(f => f()); unsub = [];
-    user = u; role = ''; profile = null; cad = null; cep = ''; phone = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
+    user = u; role = ''; profile = null; cad = null; cep = ''; orders = []; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
     loaded = false; showMe();
     if (!u) { authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
-    const redraw = () => { if (!$('#dlg').open && !$('#sell')?.firstChild && !['home', 'scan', 'edit', 'user'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
+    const redraw = () => { if (!$('#dlg').open && !$('#sell')?.firstChild && !['home', 'scan', 'edit', 'user', 'orders'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
     try {
       profile = (await fs.collection('profiles').doc(u.uid).get()).data() || null;
-      phone = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp || '';
       cad = (await mine().collection('private').doc('cadastro').get()).data() || null;
       cep ||= cad?.cep || '';
+      // celular salvo antes, na área antiga: preenche o cadastro uma vez
+      if (!cad?.phone) { const old = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp; if (old) cad = { ...cad, phone: old.slice(2) }; }
       loaded = true;
     } catch (e) { console.error(e); }
     let first = true;
@@ -248,6 +328,7 @@ function startCloud() {
       redraw(); if (first) { first = false; importOld(); }
     }, failed));
     unsub.push(mine().collection('sales').onSnapshot(q => { sales = q.docs.map(d => d.data()); redraw(); }, failed));
+    watchOrders(u.uid);
     authReady = true; showMe();
     needsName() ? go('editar-perfil', true) : render();
   });
@@ -257,6 +338,8 @@ function showMe() {
   m.innerHTML = user ? avatar(profile?.photo || user.photoURL) : 'Entrar';
   m.setAttribute('href', profile?.username || 'editar-perfil');
   $('#gear').hidden = !can.moderate();
+  const o = $('#orderslink'), n = orders.filter(x => (x.seller === user?.uid && ['novo', 'aceito'].includes(x.status)) || (x.buyer === user?.uid && ['aceito', 'enviado'].includes(x.status))).length;
+  o.hidden = !user; $('#ordercount').textContent = n; $('#ordercount').hidden = !n;
 }
 
 /* ---------- mercado ---------- */
@@ -264,7 +347,7 @@ const carOf = l => byId.get(l.key) || [l.key, l.name];
 const thumb = l => l.img?.startsWith('data:image/') ? `<img src="${esc(l.img)}" alt="">` : pic(carOf(l), 320);
 const adCard = l => `<div class="item"><button class="open" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><span class="meta">${[l.cond, byId.get(l.key)?.[F.year]].filter(Boolean).map(v => `<span>${esc(v)}</span>`).join('')}</span><span class="price">${brl(Number(l.price))}</span></span></button><div class="acts">${l.seller === user?.uid ? '' : cartButton(l.id)}${byId.has(l.key) ? quickButtons(l.key) : ''}</div></div>`;
 const adKeys = { year: a => byId.get(a.key)?.[F.year], name: a => a.name, price: a => a.price };
-const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id }));
+const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id })).filter(a => !a.reserved);
 
 async function marketView() {
   $('#view').innerHTML = fs ? `<h2>Mercado</h2><input id="mq" type="search" placeholder="Buscar anúncios" aria-label="Buscar anúncios" value="${esc(mq)}" style="width:100%">
@@ -332,7 +415,7 @@ function sellForm(k, i) {
   if (!need()) return;
   const u = units(k)[i];
   if (u.l) return openAd(u.l);
-  if (!profile?.username || !phone) { go('editar-perfil'); return say('Complete seu perfil com WhatsApp antes de anunciar.'); }
+  if (!profile?.username) { go('editar-perfil'); return say('Crie seu perfil antes de anunciar.'); }
   if (!cadOk()) return askCad('Preencha seus dados de cadastro antes de anunciar.');
   $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
     <label>Estado da miniatura<select name="cond">${condOptions()}</select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
@@ -350,11 +433,12 @@ async function openAd(id) {
     const p = (await fs.collection('profiles').doc(l.seller).get()).data() || {};
     const own_ = user?.uid === l.seller;
     dialog(`<div class="shot">${l.img?.startsWith('data:image/') ? `<img class="big" src="${esc(l.img)}" alt="">` : pic(carOf(l), 800, 'big')}</div><div><h2>${esc(l.name)}</h2>
-      <p class="price">${brl(Number(l.price))}</p><p><span class="tag">${esc(l.cond)}</span> ${esc(l.note)}</p>${own_ ? '' : `<div class="row">${cartButton(id, 'pri')}</div>`}${picCount(l) ? `<div class="row"><button data-s="photos" data-id="${esc(id)}">${icon('image')}Ver fotos (${picCount(l)})</button></div>` : ''}${byId.has(l.key) ? `<p><a data-link href="${esc(l.key)}">Ver ficha e outros anúncios desta miniatura</a></p>` : ''}<div class="seller">${avatar(p.photo)}<div><b>${esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div></div>` +
-      (own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
+      <p class="price">${brl(Number(l.price))}</p><p><span class="tag">${esc(l.cond)}</span> ${esc(l.note)}</p>${own_ ? '' : l.reserved ? '<p class="tag">Já foi pedido</p>' : `<div class="row">${cartButton(id, 'pri')}</div>`}${picCount(l) ? `<div class="row"><button data-s="photos" data-id="${esc(id)}">${icon('image')}Ver fotos (${picCount(l)})</button></div>` : ''}${byId.has(l.key) ? `<p><a data-link href="${esc(l.key)}">Ver ficha e outros anúncios desta miniatura</a></p>` : ''}<div class="seller">${avatar(p.photo)}<div><b>${esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div></div>` +
+      (own_ && l.reserved ? `<p>Este anúncio tem um pedido. <a data-link href="pedidos">Ver pedidos</a></p>`
+      : own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
         <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}" data-cond="${esc(l.cond)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar como vendida</button></form><label><input type="checkbox" id="pubad" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>
         <div class="row"><label class="btn">${icon('camera')}Trocar fotos<input type="file" accept="image/*" multiple id="repics" data-id="${esc(id)}" hidden></label><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
-      : `<div class="row"><button data-s="contact" data-u="${esc(l.seller)}" data-n="${esc(l.name)}">${icon('chat')}Falar no WhatsApp</button>${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><div id="contact"></div><button class="quiet" data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
+      : `<div class="row">${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><button class="quiet" data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
 }
 /* ---------- página pública: /nome-do-usuario ---------- */
@@ -390,7 +474,7 @@ async function userView(name) {
     view.innerHTML = `<div class="hero">${avatar(p.photo)}<div class="who"><h2>${esc(p.name || name)}</h2>
       <div class="pstats"><p><b>${l.length}</b> à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b> coleção</p><p><b id="fans">${fans.length}</b> seguidores</p><p><b>${ing.length}</b> seguindo</p></div></div>
       <div class="bio"><p class="mut">@${esc(name)}</p>${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
-      <div class="heroacts">${own_ ? `<div class="row"><a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a><button data-act="share">${icon('share')}Compartilhar</button></div>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button class="pri" data-s="contact" data-u="${esc(uid)}">${icon('chat')}Falar no WhatsApp</button></div><div id="contact"></div>`}</div></div>
+      <div class="heroacts">${own_ ? `<div class="row"><a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a><button data-act="share">${icon('share')}Compartilhar</button></div>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button></div>`}</div></div>
       <div class="tabs" role="tablist">${[['sale', 'tag', 'Anúncios'], ['shelf', 'car', 'Coleção']].map(([id, ic, t], i) => `<button role="tab" data-s="ptab" data-id="${id}" aria-selected="${!i}" aria-controls="${id}">${icon(ic)}${t}</button>`).join('')}</div>
       <div class="bar"><p></p>${viewToggle()}</div>
       <div id="sale" class="cards" role="tabpanel"></div><div id="shelf" class="cards" role="tabpanel" hidden></div><div id="pager" class="pager" role="navigation" aria-label="Páginas"></div>`;
@@ -435,15 +519,17 @@ function docType(v) {
 }
 console.assert(docType('529.982.247-25') === 'cpf' && docType('11.222.333/0001-81') === 'cnpj' && docType('12.ABC.345/01DE-35') === 'cnpj' && !docType('111.111.111-11') && !docType('529.982.247-24'), 'docType');
 const adult = birth => { const d = new Date(birth + 'T00:00'); d.setFullYear(d.getFullYear() + 18); return d <= new Date(); };
-const cadOk = () => !!(cad && docType(cad.doc) && cad.name && cad.cep && cad.street && cad.number && cad.district && cad.city && UFS.includes(cad.uf));
+const cadOk = () => !!(cad && /^\d{11}$/.test(cad.phone) && docType(cad.doc) && cad.name && cad.cep && cad.street && cad.number && cad.district && cad.city && UFS.includes(cad.uf));
 const address = c => `${c.name}\n${c.street}, ${c.number}${c.complement ? ' - ' + c.complement : ''}\n${c.district} - ${c.city}/${c.uf}\nCEP ${c.cep.slice(0, 5)}-${c.cep.slice(5)}`;
 function askCad(msg) { if ($('#dlg').open) $('#dlg').close(); go('editar-perfil'); say(msg); $('#cad')?.scrollIntoView(); }
 function cadForm() {
   const c = cad || {}, field = (label, name, attrs = '') => `<label>${label}<input name="${name}" value="${esc(c[name])}" ${attrs}></label>`;
-  return `<h3>Dados para comprar e vender</h3><p class="mut">Privados: só você vê. Seu nome e endereço vão ao vendedor quando você envia um pedido.</p><form id="cad" class="stack">
+  return `<h3>Dados para comprar e vender</h3><p class="mut">Privados: só você vê. Ao fazer um pedido, o vendedor recebe seu nome, CPF/CNPJ e endereço; ao aceitar um, o comprador vê sua chave Pix.</p><form id="cad" class="stack">
     ${field('Nome completo ou razão social', 'name', 'required maxlength="100" autocomplete="name"')}
     ${field('CPF ou CNPJ', 'doc', 'required maxlength="18" autocapitalize="characters" autocomplete="off"')}
     ${field('Data de nascimento (para CPF)', 'birth', 'type="date" autocomplete="bday"')}
+    <div class="phone"><label>DDD<input name="ddd" required inputmode="numeric" maxlength="2" placeholder="51" value="${esc((c.phone || '').slice(0, 2))}"></label><label>Celular<input name="cel" required inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc((c.phone || '').slice(2))}"></label></div>
+    ${field('Chave Pix (para receber por vendas)', 'pix', 'maxlength="100" autocomplete="off" autocapitalize="none"')}
     ${field('CEP', 'cep', 'required inputmode="numeric" maxlength="9" autocomplete="postal-code" placeholder="90000-000"')}
     ${field('Rua', 'street', 'required maxlength="100" autocomplete="address-line1"')}
     <div class="phone">${field('Número', 'number', 'required maxlength="10"')}${field('Complemento', 'complement', 'maxlength="60" autocomplete="address-line2"')}</div>
@@ -467,8 +553,11 @@ document.addEventListener('input', async e => {
 document.addEventListener('submit', e => {
   const f = e.target; if (f.id !== 'cad') return;
   e.preventDefault(); if (!need()) return;
-  const v = Object.fromEntries(['name', 'doc', 'birth', 'cep', 'street', 'number', 'complement', 'district', 'city', 'uf'].map(k => [k, f.elements[k].value.trim()]));
+  const v = Object.fromEntries(['name', 'doc', 'birth', 'pix', 'cep', 'street', 'number', 'complement', 'district', 'city', 'uf'].map(k => [k, f.elements[k].value.trim()]));
   v.doc = v.doc.toUpperCase().replace(/[^0-9A-Z]/g, ''); v.cep = v.cep.replace(/\D/g, ''); v.uf = v.uf.toUpperCase();
+  const ddd = f.elements.ddd.value.replace(/\D/g, ''), cel = f.elements.cel.value.replace(/\D/g, '');
+  if (!(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
+  v.phone = ddd + cel;
   const type = docType(v.doc);
   if (!type) return say('Confira o CPF ou CNPJ: os números não batem.');
   if (type === 'cpf' && !(v.birth && adult(v.birth))) return say('Informe a data de nascimento. É preciso ter 18 anos para comprar e vender.');
@@ -477,7 +566,7 @@ document.addEventListener('submit', e => {
   if (!UFS.includes(v.uf)) return say('Confira a UF. Exemplo: RS.');
   if (['name', 'street', 'number', 'district', 'city'].some(k => !v[k])) return say('Preencha todos os campos do endereço.');
   cad = { ...v, ok: now() }; cep = v.cep;
-  mine().collection('private').doc('cadastro').set(cad).catch(failed);
+  mine().collection('private').doc('cadastro').set(cad).then(() => fs.collection('contacts').doc(user.uid).delete()).catch(failed);
   say('Dados salvos.');
 });
 
@@ -576,8 +665,6 @@ function editView() {
     <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label>
     <label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
     <label>Estado<span class="uf"><span id="ufflag">${flag(town)}</span><input name="uf" disabled value="${esc(town.slice(-2))}"></span></label>
-    <div class="phone"><label>DDD<input name="ddd" inputmode="numeric" maxlength="2" placeholder="51" value="${esc(phone.slice(2, 4))}"></label><label>Celular<input name="cel" inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc(phone.slice(4))}"></label></div>
-    <p class="mut">Só quem entrou com o Google consegue ver seu número, ao pedir contato.</p>
     <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>
     <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>
     ${p.username ? cadForm() : ''}${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
@@ -597,14 +684,11 @@ document.addEventListener('change', async e => {
 
 async function saveProfile(f) {
   const isNew = !profile?.username, username = isNew ? f.username.value.trim().toLowerCase() : profile.username;
-  const ddd = f.ddd.value.replace(/\D/g, ''), cel = f.cel.value.replace(/\D/g, '');
   if (isNew && (!NAME.test(username) || RESERVED.includes(username) || byId.has(username))) return say('Use de 3 a 20 caracteres: letras minúsculas, números, - ou _.');
-  if ((ddd || cel) && !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
   if (f.city.value.trim() && !f.city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
   const next = { username, name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
   next.shelf = shelf();
-  const wa = ddd ? '55' + ddd + cel : '';
-  const ref = fs.collection('usernames').doc(username), c = fs.collection('contacts').doc(user.uid);
+  const ref = fs.collection('usernames').doc(username);
   const button = f.querySelector('button.pri'); button.disabled = true;
   try {
     const b = fs.batch();
@@ -614,12 +698,11 @@ async function saveProfile(f) {
       if (!taken.exists) b.set(ref, { uid: user.uid });
     }
     b.set(fs.collection('profiles').doc(user.uid), next);
-    wa ? b.set(c, { whatsapp: wa }) : b.delete(c);
     const sent = b.commit();
     // nome novo só vale quando o servidor confirma; o resto fica na fila se faltar internet
     isNew ? await sent : sent.catch(failed);
   } catch (e) { console.error(e); button.disabled = false; return say('Não consegui salvar. O nome pode já estar em uso, ou faltou internet.'); }
-  profile = next; phone = wa; showMe(); go(username); say('Perfil salvo.');
+  profile = next; showMe(); go(username); say('Perfil salvo.');
 }
 
 async function teamList() {
@@ -636,10 +719,11 @@ async function reportList() {
 }
 
 async function erase() {
+  if (orders.some(o => ['novo', 'aceito', 'enviado'].includes(o.status))) return say('Encerre os pedidos em andamento antes de excluir a conta.', ['pedidos', 'Ver pedidos']);
   await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
-  refs.push(fs.collection('contacts').doc(user.uid), mine().collection('private').doc('cadastro'));
+  refs.push(fs.collection('contacts').doc(user.uid), mine().collection('private').doc('cadastro'), ...orders.map(o => orderDoc(o.id)));
   (await listings().where('seller', '==', user.uid).get()).docs.forEach(d => { for (let i = 0; i < MAXPICS; i++) refs.push(photosOf(d.id).doc(String(i))); });
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
@@ -686,16 +770,11 @@ document.addEventListener('click', async e => {
     page = 1; drawProfile();
   }
   else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#ufflag').innerHTML = flag(t.dataset.v); f.querySelector('#towns').innerHTML = ''; }
-  else if (s === 'contact') {
-    if (!need()) return;
-    try {
-      const n = (await fs.collection('contacts').doc(u).get()).data()?.whatsapp;
-      if (!n) return say('O vendedor não informou WhatsApp.');
-      t.closest('dialog, .hero').querySelector('#contact').innerHTML = `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(n.replace(/\D/g, ''))}?text=${encodeURIComponent(t.dataset.n ? 'Olá! Vi seu anúncio na G164: ' + t.dataset.n : 'Olá! Vi seu perfil na G164.')}">Abrir conversa com ${esc(n)}</a>`;
-    } catch (err) { failed(err); }
-  }
+  else if (s === 'order') placeOrders(t);
+  else if (['oaccept', 'ocancel', 'odone'].includes(s)) orderAction(s, id);
   else if (s === 'report') { if (need()) fs.collection('reports').add({ ad: id, by: user.uid, at: now() }).then(() => say('Denúncia enviada.'), failed); }
   else if (s === 'unlist') {
+    if (busyAd(id)) return busyMsg();
     const list = units(k).map(x => { if (x.l !== id) return x; const { l, ...rest } = x; return rest; });
     if (change(k, () => setUnits(k, list), b => dropListing(b, id))) { $('#dlg').close(); render(); }
   }
