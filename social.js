@@ -118,7 +118,7 @@ function quoteFor(g) {
   if (old?.key === key) return old.list || old.error ? old : null;
   if (!from) return { error: 'O vendedor ainda não informou o CEP de envio.' };
   const q = { key }; quotes.set(g.seller, q);
-  frete('quote', { from, to: cep, count: g.items.length })
+  frete('quote', { from, to: cep, count: g.items.length, seller: g.seller })
     .then(list => Object.keys(list).length ? q.list = list : q.error = 'Nenhuma transportadora atende esse CEP.')
     .catch(e => { console.error(e); q.error = 'Não consegui cotar o frete. Toque em Calcular para tentar de novo.'; })
     .finally(() => { if (tab === 'cart') drawCart(); });
@@ -211,13 +211,40 @@ function orderCard(o) {
   if (selling) {
     note = `<p class="address">${esc(o.address)}<br>CPF/CNPJ ${esc(o.doc)}</p>`;
     if (o.status === 'novo') acts = btn('oaccept', 'Aceitar pedido', 'pri') + btn('ocancel', 'Recusar');
-    if (o.status === 'aceito') { note += '<p class="mut">Confira o Pix na sua conta antes de enviar.</p>'; acts = (window.FRETE_URL && o.to ? o.label ? btn('oprint', 'Imprimir etiqueta') : role === 'admin' ? btn('olabel', 'Gerar etiqueta') : '' : '') + `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" value="${esc(tracked.get(o.label)?.tracking)}" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
+    if (o.status === 'aceito') { note += '<p class="mut">Confira o Pix na sua conta antes de enviar.</p>'; acts = (window.FRETE_URL && o.to ? o.label ? btn('oprint', 'Imprimir etiqueta') : !sf ? '' : sf.connected ? btn('olabel', 'Gerar etiqueta') : '<a class="btn" data-link href="editar-perfil">Conectar SuperFrete para gerar etiqueta</a>' : '') + `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" value="${esc(tracked.get(o.label)?.tracking)}" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
   } else {
     if (o.status === 'novo') acts = btn('ocancel', 'Cancelar pedido');
     if (o.status === 'aceito') note = `<p>Pague <b>${brl(o.price + o.ship)}</b> por Pix para:<br><b class="pix">${esc(o.pix)}</b></p>`;
     if (o.status === 'enviado') acts = btn('odone', 'Recebi a miniatura', 'pri');
   }
   return `<section class="store"><div class="line"><div><b>${byId.has(o.key) ? `<a data-link href="${esc(o.key)}">${esc(o.name)}</a>` : esc(o.name)}</b><small>${esc(o.cond)}, ${brl(o.price)}${o.ship ? ` + ${WAYS[o.way]} ${brl(o.ship)}` : ''}</small></div><span class="tag">${STATUS[o.status]}</span></div>${note}${trackLine(o)}${acts ? `<div class="row">${acts}</div>` : ''}</section>`;
+}
+// conta SuperFrete do vendedor: o token fica só no servidor; aqui só o estado da conexão
+let sf = null, sfFor = '';
+function loadSf() {
+  if (!window.FRETE_URL || !user || sfFor === user.uid) return;
+  const uid = sfFor = user.uid;
+  frete('account', {}).then(a => { if (user?.uid !== uid) return; sf = a; sfDraw(); })
+    .catch(e => { console.error(e); if (user?.uid !== uid) return; sfFor = ''; if ($('#sf')) $('#sf').innerHTML = '<h3>SuperFrete</h3><p class="mut">Não consegui consultar a conexão. Abra a página de novo.</p>'; });
+}
+function sfDraw() {
+  if (tab === 'orders' && !document.activeElement?.matches('input')) return ordersView();
+  const el = $('#sf'); if (!el || !sf) return;
+  el.innerHTML = `<h3>SuperFrete</h3>` + (sf.connected
+    ? `<p>Conectada${sf.name ? ` como <b>${esc(sf.name)}</b>` : ''}. Saldo: <b>${brl(sf.balance)}</b>. As etiquetas são pagas por essa carteira.</p><div class="row"><button data-s="sfoff">Desconectar</button></div>`
+    : `<p class="mut">Conecte sua conta para gerar etiquetas, pagas pela sua carteira. Na SuperFrete, abra <a href="${esc(sf.panel)}" target="_blank" rel="noopener">Integrações</a>, escolha Nova integração, API, Gerar token e cole aqui.</p><p class="mut">O token dá acesso à sua conta, inclusive ao saldo. A G164 o guarda no servidor para cotar, gerar e rastrear seus envios. Você pode desconectar quando quiser.</p><form id="sfform" class="stack"><label>Token da SuperFrete<input name="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="pri">Conectar</button></form>`);
+}
+document.addEventListener('submit', async e => {
+  const f = e.target; if (f.id !== 'sfform') return;
+  e.preventDefault(); if (!need()) return;
+  const button = f.querySelector('button'); button.disabled = true;
+  try { sf = await frete('connect', { token: f.elements.token.value.trim() }); sfDraw(); say('SuperFrete conectada.'); }
+  catch (err) { console.error(err); say(err.message); button.disabled = false; }
+});
+async function sfOff() {
+  if (!confirm('Desconectar a SuperFrete? Para invalidar o token, apague também a integração no site deles.')) return;
+  try { sf = await frete('disconnect', {}); sfDraw(); say('SuperFrete desconectada.'); }
+  catch (e) { console.error(e); say(e.message); }
 }
 // situação da etiqueta: consultada ao abrir Pedidos, uma vez por visita
 const tracked = new Map();
@@ -235,7 +262,7 @@ function track(o) {
 const pack = o => orders.filter(x => x.seller === o.seller && x.buyer === o.buyer && x.group === o.group && x.status === 'aceito').map(x => x.id);
 async function labelAction(s, id, button) {
   const o = orders.find(x => x.id === id); if (!o) return;
-  if (s === 'olabel' && !confirm(`Gerar a etiqueta de ${pack(o).length} item(ns)? O valor sai do saldo da carteira SuperFrete.`)) return;
+  if (s === 'olabel' && !confirm(`Gerar a etiqueta de ${pack(o).length} item(ns)? O valor sai do saldo da sua carteira SuperFrete.`)) return;
   const tab_ = s === 'oprint' ? window.open('', '_blank') : null; // aberta já no toque, senão o celular bloqueia
   button.disabled = true;
   try {
@@ -255,6 +282,7 @@ function ordersView() {
   if (!user) { $('#view').innerHTML = empty('Seus pedidos ficam na sua conta', 'Entre para ver compras e vendas.', '<button class="pri" data-s="login">Entrar com o Google</button>'); return; }
   const list = (title, mine_, none) => { const l = orders.filter(o => o[mine_] === user.uid).sort((a, b) => b.at - a.at); return `<h3>${title}</h3>${l.length ? l.map(orderCard).join('') : `<p class="mut">${none}</p>`}`; };
   orders.forEach(track);
+  if (orders.some(o => o.seller === user.uid && o.status === 'aceito')) loadSf();
   $('#view').innerHTML = `<div class="narrow"><h2>Pedidos</h2>${list('Vendas', 'seller', 'Ninguém pediu seus anúncios ainda.')}${list('Compras', 'buyer', 'Você ainda não comprou.')}</div>`;
 }
 function watchOrders(uid) {
@@ -369,7 +397,7 @@ function startCloud() {
   fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   firebase.auth().onAuthStateChanged(async u => {
     unsub.forEach(f => f()); unsub = [];
-    user = u; role = ''; profile = null; cad = null; cep = ''; orders = []; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
+    user = u; role = ''; profile = null; cad = null; cep = ''; orders = []; sf = null; sfFor = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
     loaded = false; showMe();
     if (!u) { authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
@@ -734,7 +762,8 @@ function editView() {
     <label>Estado<span class="uf"><span id="ufflag">${flag(town)}</span><input name="uf" disabled value="${esc(town.slice(-2))}"></span></label>
     <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>
     <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>
-    ${p.username ? cadForm() : ''}${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
+    ${p.username ? cadForm() : ''}${p.username && window.FRETE_URL ? '<div id="sf"></div>' : ''}${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
+  if ($('#sf')) { sfFor = ''; sfDraw(); loadSf(); } // saldo atualizado a cada visita
 }
 
 let newPhoto = null; // foto escolhida e ainda não salva
@@ -788,6 +817,7 @@ async function reportList() {
 async function erase() {
   if (orders.some(o => ['novo', 'aceito', 'enviado'].includes(o.status))) return say('Encerre os pedidos em andamento antes de excluir a conta.', ['pedidos', 'Ver pedidos']);
   await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+  if (window.FRETE_URL) await frete('disconnect', {}); // o token sai junto com a conta
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
   refs.push(fs.collection('contacts').doc(user.uid), mine().collection('private').doc('cadastro'), ...orders.map(o => orderDoc(o.id)));
@@ -840,6 +870,7 @@ document.addEventListener('click', async e => {
   else if (s === 'order') placeOrders(t);
   else if (['oaccept', 'ocancel', 'odone'].includes(s)) orderAction(s, id);
   else if (s === 'olabel' || s === 'oprint') labelAction(s, id, t);
+  else if (s === 'sfoff') sfOff();
   else if (s === 'report') { if (need()) fs.collection('reports').add({ ad: id, by: user.uid, at: now() }).then(() => say('Denúncia enviada.'), failed); }
   else if (s === 'unlist') {
     if (busyAd(id)) return busyMsg();

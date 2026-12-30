@@ -71,19 +71,19 @@ O `build.py` também gera `details.json` (primeira versão do molde, descrição
 
 ## Frete e etiquetas (SuperFrete)
 
-O token da SuperFrete não pode ficar no site. Ele fica num Cloudflare Worker (plano gratuito).
+Cada vendedor conecta a própria conta SuperFrete em Editar perfil, e a etiqueta sai do saldo dele. Os tokens não podem ficar no site: ficam num Cloudflare Worker (plano gratuito).
 
 1. Na SuperFrete, ambiente de teste (https://sandbox.superfrete.com): Integrações > Nova integração > API > Gerar token.
 2. Em https://dash.cloudflare.com: Workers e Pages > Criar > Worker (modelo "Hello World"). Depois de publicar, "Editar código", apague tudo, cole `worker/frete.js` e publique.
-3. No Worker, Configurações > Variáveis e segredos:
-   - `SUPERFRETE_TOKEN` (tipo **Secret**)
+3. Em Workers e Pages > KV, crie um namespace. No Worker, Configurações > Bindings > Adicionar > KV namespace, com o nome de variável `TOKENS`.
+4. No Worker, Configurações > Variáveis e segredos:
+   - `SUPERFRETE_TOKEN` (tipo **Secret**): o seu, usado só para cotar quando o vendedor não conectou
    - `FIREBASE_PROJECT`: `projectId` do `config.js`
    - `FIREBASE_KEY`: `apiKey` do `config.js`
    - `CONTACT`: um e-mail seu
-   - `LABEL_SELLERS`: e-mails que podem gerar etiquetas (gasta o saldo da sua carteira)
-4. Coloque o endereço do Worker em `FRETE_URL`, no `config.js`.
-5. Publique o `firestore.rules`.
+5. Coloque o endereço do Worker em `FRETE_URL`, no `config.js`.
+6. Publique o `firestore.rules`.
 
-Para valer de verdade: troque o token pelo de produção e crie `SUPERFRETE_URL` = `https://api.superfrete.com`.
+Para valer de verdade: troque o token pelo de produção (os vendedores também conectam tokens de produção) e crie `SUPERFRETE_URL` = `https://api.superfrete.com`.
 
-O botão "Gerar etiqueta" aparece para o administrador, em pedidos aceitos. O anúncio guarda só a região do CEP de quem vende (final 000); a etiqueta usa o CEP completo.
+O botão "Gerar etiqueta" aparece, em pedidos aceitos, para o vendedor que conectou a conta. Quem tem acesso ao seu painel da Cloudflare consegue ler os tokens: use verificação em duas etapas. O anúncio guarda só a região do CEP de quem vende (final 000); a etiqueta usa o CEP completo.
