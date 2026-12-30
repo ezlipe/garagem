@@ -1,5 +1,5 @@
 // login, sincronização, perfis e mercado. Usa as variáveis do index.html.
-let fs = null, user = null, profile = null, unsub = [], market = [], mq = '', mcond = '', phone = '', authReady = false, loaded = false; // o telefone fica fora do perfil público
+let fs = null, user = null, profile = null, cad = null, unsub = [], market = [], mq = '', mcond = '', phone = '', authReady = false, loaded = false; // o telefone fica fora do perfil público
 
 // níveis: admin (dono do site) > moderador > colaborador > usuário. As regras do Firestore conferem tudo no servidor.
 const ADMIN = '93f83e823f452aac1ffb625648a53f817c313796c3f76246d527bfae179096e7'; // SHA-256 do e-mail do administrador, para não expor o endereço no repositório
@@ -140,15 +140,17 @@ function drawCart() {
 async function checkout() {
   if (!need()) return;
   if (totals().pending) return say('Informe o CEP e calcule o frete antes de fechar.');
+  if (!cadOk()) return askCad('Preencha seus dados de cadastro antes de fechar a compra.');
+  if (cartData.some(g => shipping.get(g.seller) !== 'maos') && cep !== cad.cep) return say('O CEP do frete é diferente do seu endereço. Ajuste o CEP ou o cadastro.');
   try {
     const rows = await Promise.all(cartData.map(async g => {
       const phone_ = (await fs.collection('contacts').doc(g.seller).get()).data()?.whatsapp, way = shipping.get(g.seller) || 'pac';
       const q = freight(cep.length === 8 ? cep : '00000000', g.items.length)[way];
       const sum = g.items.reduce((a, l) => a + l.price, 0) + q[1];
-      const text = `Olá! Quero comprar na G164:\n${g.items.map(l => `- ${l.name} (${l.cond}): ${brl(l.price)}`).join('\n')}\n${q[0]}${q[1] ? `, frete estimado ${brl(q[1])}, CEP ${cep}` : ''}\nTotal estimado: ${brl(sum)}`;
+      const text = `Olá! Quero comprar na G164:\n${g.items.map(l => `- ${l.name} (${l.cond}): ${brl(l.price)}`).join('\n')}\n${q[0]}${q[1] ? `, frete estimado ${brl(q[1])}, CEP ${cep}` : ''}\nTotal estimado: ${brl(sum)}${way === 'maos' ? '' : `\n\nEntregar para:\n${address(cad)}`}`;
       return `<div class="line"><div><b>${esc(g.p.name || 'Vendedor')}</b><small>${g.items.length} ${g.items.length > 1 ? 'itens' : 'item'}, ${brl(sum)}</small></div>${phone_ ? `<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${esc(phone_.replace(/\D/g, ''))}?text=${encodeURIComponent(text)}">${icon('chat')}Enviar pedido</a>` : '<span class="mut">Sem WhatsApp cadastrado</span>'}</div>`;
     }));
-    dialog(`<h2>Fechar compra</h2><p>O pagamento dentro do site ainda não existe. Envie o pedido a cada vendedor para combinar pagamento e envio.</p>${rows.join('')}`);
+    dialog(`<h2>Fechar compra</h2><p>O pagamento dentro do site ainda não existe. Envie o pedido a cada vendedor para combinar pagamento e envio.</p><p class="mut">Quando há envio, a mensagem leva seu nome e endereço. Confira antes de enviar.</p>${rows.join('')}`);
   } catch (e) { console.error(e); say('Não consegui montar o pedido. Confira a internet.'); }
 }
 document.addEventListener('change', e => { if (e.target.dataset?.seller) { shipping.set(e.target.dataset.seller, e.target.value); drawCart(); } });
@@ -221,7 +223,7 @@ function startCloud() {
   fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   firebase.auth().onAuthStateChanged(async u => {
     unsub.forEach(f => f()); unsub = [];
-    user = u; role = ''; profile = null; phone = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
+    user = u; role = ''; profile = null; cad = null; cep = ''; phone = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
     loaded = false; showMe();
     if (!u) { authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
@@ -229,6 +231,8 @@ function startCloud() {
     try {
       profile = (await fs.collection('profiles').doc(u.uid).get()).data() || null;
       phone = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp || '';
+      cad = (await mine().collection('private').doc('cadastro').get()).data() || null;
+      cep ||= cad?.cep || '';
       loaded = true;
     } catch (e) { console.error(e); }
     let first = true;
@@ -329,6 +333,7 @@ function sellForm(k, i) {
   const u = units(k)[i];
   if (u.l) return openAd(u.l);
   if (!profile?.username || !phone) { go('editar-perfil'); return say('Complete seu perfil com WhatsApp antes de anunciar.'); }
+  if (!cadOk()) return askCad('Preencha seus dados de cadastro antes de anunciar.');
   $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
     <label>Estado da miniatura<select name="cond">${condOptions()}</select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
     <label class="btn">${icon('camera')}Suas fotos (até ${MAXPICS})<input type="file" accept="image/*" multiple id="adpics" hidden></label><div id="picks" class="picks"></div>
@@ -414,6 +419,67 @@ async function suggest(input) {
     box.innerHTML = hit.length ? hit.map(t => `<button type="button" data-s="town" data-v="${esc(cityLabel(t))}">${flag(cityLabel(t))}${esc(cityLabel(t))}</button>`).join('') : '<p class="mut">Nenhuma cidade com esse nome.</p>';
   } catch (e) { console.error(e); box.innerHTML = '<p class="mut">Não consegui carregar as cidades. Confira a internet.</p>'; }
 }
+
+/* ---------- cadastro privado: users/{uid}/private/cadastro, que só o dono lê ---------- */
+const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+// CPF ou CNPJ (o CNPJ pode ter letras desde 2026), conferidos pelos dígitos verificadores
+function docType(v) {
+  const d = String(v).toUpperCase().replace(/[.\/\s-]/g, ''), cpf = /^\d{11}$/.test(d);
+  if (!(cpf || /^[0-9A-Z]{12}\d{2}$/.test(d)) || /^(.)\1+$/.test(d)) return '';
+  for (let n = d.length - 2; n < d.length; n++) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += (d.charCodeAt(i) - 48) * (cpf ? n + 1 - i : (n - 1 - i) % 8 + 2);
+    if ((sum % 11 < 2 ? 0 : 11 - sum % 11) !== +d[n]) return '';
+  }
+  return cpf ? 'cpf' : 'cnpj';
+}
+console.assert(docType('529.982.247-25') === 'cpf' && docType('11.222.333/0001-81') === 'cnpj' && docType('12.ABC.345/01DE-35') === 'cnpj' && !docType('111.111.111-11') && !docType('529.982.247-24'), 'docType');
+const adult = birth => { const d = new Date(birth + 'T00:00'); d.setFullYear(d.getFullYear() + 18); return d <= new Date(); };
+const cadOk = () => !!(cad && docType(cad.doc) && cad.name && cad.cep && cad.street && cad.number && cad.district && cad.city && UFS.includes(cad.uf));
+const address = c => `${c.name}\n${c.street}, ${c.number}${c.complement ? ' - ' + c.complement : ''}\n${c.district} - ${c.city}/${c.uf}\nCEP ${c.cep.slice(0, 5)}-${c.cep.slice(5)}`;
+function askCad(msg) { if ($('#dlg').open) $('#dlg').close(); go('editar-perfil'); say(msg); $('#cad')?.scrollIntoView(); }
+function cadForm() {
+  const c = cad || {}, field = (label, name, attrs = '') => `<label>${label}<input name="${name}" value="${esc(c[name])}" ${attrs}></label>`;
+  return `<h3>Dados para comprar e vender</h3><p class="mut">Privados: só você vê. Seu nome e endereço vão ao vendedor quando você envia um pedido.</p><form id="cad" class="stack">
+    ${field('Nome completo ou razão social', 'name', 'required maxlength="100" autocomplete="name"')}
+    ${field('CPF ou CNPJ', 'doc', 'required maxlength="18" autocapitalize="characters" autocomplete="off"')}
+    ${field('Data de nascimento (para CPF)', 'birth', 'type="date" autocomplete="bday"')}
+    ${field('CEP', 'cep', 'required inputmode="numeric" maxlength="9" autocomplete="postal-code" placeholder="90000-000"')}
+    ${field('Rua', 'street', 'required maxlength="100" autocomplete="address-line1"')}
+    <div class="phone">${field('Número', 'number', 'required maxlength="10"')}${field('Complemento', 'complement', 'maxlength="60" autocomplete="address-line2"')}</div>
+    ${field('Bairro', 'district', 'required maxlength="60"')}
+    ${field('Cidade do endereço', 'city', 'required maxlength="60" autocomplete="address-level2"')}
+    ${field('UF', 'uf', 'required maxlength="2" autocapitalize="characters" autocomplete="address-level1"')}
+    <label class="check"><input type="checkbox" name="ok" required ${c.ok ? 'checked' : ''}>Autorizo o uso destes dados nas minhas compras e vendas na G164.</label>
+    <button class="pri">Salvar dados</button></form>`;
+}
+// o CEP preenche o endereço (ViaCEP); se falhar, a pessoa digita
+document.addEventListener('input', async e => {
+  const f = e.target.form, zip = e.target.value.replace(/\D/g, '');
+  if (f?.id !== 'cad' || e.target.name !== 'cep' || zip.length !== 8) return;
+  try {
+    const a = await (await fetch(`https://viacep.com.br/ws/${zip}/json/`)).json();
+    if (f.elements.cep.value.replace(/\D/g, '') !== zip) return;
+    if (a.erro) return say('CEP não encontrado. Confira o número.');
+    for (const [k, v] of [['street', a.logradouro], ['district', a.bairro], ['city', a.localidade], ['uf', a.uf]]) if (v) f.elements[k].value = v;
+  } catch (err) { console.error(err); say('Não consegui buscar o CEP. Preencha o endereço à mão.'); }
+});
+document.addEventListener('submit', e => {
+  const f = e.target; if (f.id !== 'cad') return;
+  e.preventDefault(); if (!need()) return;
+  const v = Object.fromEntries(['name', 'doc', 'birth', 'cep', 'street', 'number', 'complement', 'district', 'city', 'uf'].map(k => [k, f.elements[k].value.trim()]));
+  v.doc = v.doc.toUpperCase().replace(/[^0-9A-Z]/g, ''); v.cep = v.cep.replace(/\D/g, ''); v.uf = v.uf.toUpperCase();
+  const type = docType(v.doc);
+  if (!type) return say('Confira o CPF ou CNPJ: os números não batem.');
+  if (type === 'cpf' && !(v.birth && adult(v.birth))) return say('Informe a data de nascimento. É preciso ter 18 anos para comprar e vender.');
+  if (type === 'cnpj') v.birth = '';
+  if (v.cep.length !== 8) return say('Digite um CEP com 8 números.');
+  if (!UFS.includes(v.uf)) return say('Confira a UF. Exemplo: RS.');
+  if (['name', 'street', 'number', 'district', 'city'].some(k => !v[k])) return say('Preencha todos os campos do endereço.');
+  cad = { ...v, ok: now() }; cep = v.cep;
+  mine().collection('private').doc('cadastro').set(cad).catch(failed);
+  say('Dados salvos.');
+});
 
 /* ---------- página inicial: slides (Firestore) e vistos recentemente (neste aparelho) ---------- */
 const SLOTS = ['1', '2', '3', '4', '5'], MAXSLIDE = 700000; // o mesmo limite das regras
@@ -514,7 +580,7 @@ function editView() {
     <p class="mut">Só quem entrou com o Google consegue ver seu número, ao pedir contato.</p>
     <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>
     <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>
-    ${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
+    ${p.username ? cadForm() : ''}${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
 }
 
 let newPhoto = null; // foto escolhida e ainda não salva
@@ -573,7 +639,7 @@ async function erase() {
   await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
-  refs.push(fs.collection('contacts').doc(user.uid));
+  refs.push(fs.collection('contacts').doc(user.uid), mine().collection('private').doc('cadastro'));
   (await listings().where('seller', '==', user.uid).get()).docs.forEach(d => { for (let i = 0; i < MAXPICS; i++) refs.push(photosOf(d.id).doc(String(i))); });
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
@@ -625,7 +691,7 @@ document.addEventListener('click', async e => {
     try {
       const n = (await fs.collection('contacts').doc(u).get()).data()?.whatsapp;
       if (!n) return say('O vendedor não informou WhatsApp.');
-      t.closest('dialog, .hero').querySelector('#contact').innerHTML = `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(n.replace(/\D/g, ''))}?text=${encodeURIComponent(t.dataset.n ? 'Olá! Vi seu anúncio na Garagem 1:64: ' + t.dataset.n : 'Olá! Vi seu perfil na Garagem 1:64.')}">Abrir conversa com ${esc(n)}</a>`;
+      t.closest('dialog, .hero').querySelector('#contact').innerHTML = `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(n.replace(/\D/g, ''))}?text=${encodeURIComponent(t.dataset.n ? 'Olá! Vi seu anúncio na G164: ' + t.dataset.n : 'Olá! Vi seu perfil na G164.')}">Abrir conversa com ${esc(n)}</a>`;
     } catch (err) { failed(err); }
   }
   else if (s === 'report') { if (need()) fs.collection('reports').add({ ad: id, by: user.uid, at: now() }).then(() => say('Denúncia enviada.'), failed); }

@@ -27,6 +27,7 @@ O GitHub desliga o agendamento de repositórios parados há 60 dias; reative na 
 
 ## Seus dados
 Coleção, valores pagos e vendas ficam na sua conta, visíveis só para você. Perfil e anúncios são públicos.
+CPF/CNPJ, nascimento e endereço ficam em `users/{id}/private/cadastro`: só o dono lê pelo site (quem administra o Firebase vê pelo console). São exigidos para anunciar e fechar compra.
 
 ## Créditos
 Dados e imagens: Hot Wheels Wiki (CC BY-SA; imagens dos respectivos autores), via github.com/SuatGulen/hw-catalog.
