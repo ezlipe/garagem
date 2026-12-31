@@ -28,8 +28,27 @@ service cloud.firestore {
     }
 
     // coleção, valores pagos e vendas: só o dono
-    match /users/{uid}/{document=**} {
-      allow read, write: if me(uid);
+    match /users/{uid}/{col}/{rest=**} {
+      allow read, delete: if me(uid);
+      allow create, update: if me(uid) && col != 'private';
+    }
+    // cadastro privado: só grava quem é o dono do CPF/CNPJ registrado; ao trocar, o registro antigo sai junto
+    match /users/{uid}/private/cadastro {
+      allow create: if me(uid) && getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid;
+      allow update: if me(uid) && getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid
+        && (resource.data.doc == request.resource.data.doc
+          || !existsAfter(/databases/$(database)/documents/documentos/$(resource.data.doc))
+          || getAfter(/databases/$(database)/documents/documentos/$(resource.data.doc)).data.uid != uid);
+    }
+    // um CPF/CNPJ por conta. Só dá para ler o próprio ou um livre; os outros respondem "negado".
+    match /documentos/{doc} {
+      allow get: if signed() && (resource == null || resource.data.uid == request.auth.uid);
+      allow create, update: if me(request.resource.data.uid) && request.resource.data.keys().hasOnly(['uid'])
+        && (resource == null || resource.data.uid == request.auth.uid)
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/private/cadastro).data.doc == doc;
+      allow delete: if signed() && (resource == null || (resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/private/cadastro)
+          || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/private/cadastro).data.doc != doc)));
     }
     // perfil público
     match /profiles/{uid} {
@@ -81,7 +100,7 @@ service cloud.firestore {
         let k = b.diff(a).affectedKeys();
         let seller = signed() && a.seller == request.auth.uid;
         let buyer = signed() && a.buyer == request.auth.uid;
-        return (seller && a.status == 'novo' && b.status == 'aceito' && k.hasOnly(['status', 'pix']) && text(b.pix, 100) && b.pix.size() > 0)
+        return (seller && a.status == 'novo' && b.status == 'aceito' && k.hasOnly(['status']))
           || (seller && a.status == 'aceito' && b.status == 'aceito' && !('label' in a) && k.hasOnly(['label']) && text(b.label, 60))
           || (seller && a.status == 'aceito' && b.status == 'enviado' && k.hasOnly(['status', 'tracking']) && text(b.tracking, 40))
           || (b.status == 'cancelado' && k.hasOnly(['status']) && ((seller && a.status in ['novo', 'aceito']) || (buyer && a.status == 'novo')))

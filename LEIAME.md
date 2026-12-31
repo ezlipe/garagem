@@ -58,7 +58,7 @@ As bandeiras dos estados vêm do pacote [flags-brasil](https://github.com/Strate
 
 - Até 6 fotos por anúncio, guardadas em `listings/{id}/photos`.
 - O carrinho fica no aparelho. O frete é cotado pelo servidor abaixo; sem ele, é simulado.
-- Pedidos ficam em `orders/{id do anúncio}`: o vendedor aceita (o comprador vê a chave Pix), envia com rastreio, o comprador confirma. O pagamento é direto por Pix; o site não segura o dinheiro.
+- Pedidos ficam em `orders/{id do anúncio}`: o vendedor aceita, envia com rastreio, o comprador confirma. O pagamento pelo site ainda não existe (será por um gateway). Cada CPF/CNPJ só entra em uma conta: `documentos/{número}` guarda de quem é.
 
 ## Detalhes do modelo
 

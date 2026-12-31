@@ -181,7 +181,7 @@ function checkout() {
   if (cep !== cad.cep) return say('O CEP do frete é diferente do seu endereço. Ajuste o CEP ou o cadastro.');
   if (cartData.some(g => g.seller === user.uid)) return say('Tire do carrinho os seus próprios anúncios.');
   const t = totals();
-  dialog(`<h2>Confirmar pedido</h2><p>Total: <b>${brl(t.items + t.ship)}</b></p><p class="address">${esc(address(cad))}</p><p>Cada vendedor recebe seu nome, CPF/CNPJ e endereço. Quando ele aceitar, a chave Pix aparece em Pedidos.</p><p class="mut">O pagamento vai direto para o vendedor: o site não segura o dinheiro.</p><button class="pri" data-s="order">Fazer pedido</button>`);
+  dialog(`<h2>Confirmar pedido</h2><p>Total: <b>${brl(t.items + t.ship)}</b></p><p class="address">${esc(address(cad))}</p><p>Cada vendedor recebe seu nome, CPF/CNPJ e endereço. Ele responde em Pedidos.</p><p class="mut">O pagamento pelo site ainda não está disponível.</p><button class="pri" data-s="order">Fazer pedido</button>`);
 }
 async function placeOrders(button) {
   if (!navigator.onLine) return say('Sem internet. O pedido precisa de conexão.');
@@ -211,10 +211,10 @@ function orderCard(o) {
   if (selling) {
     note = `<p class="address">${esc(o.address)}<br>CPF/CNPJ ${esc(o.doc)}</p>`;
     if (o.status === 'novo') acts = btn('oaccept', 'Aceitar pedido', 'pri') + btn('ocancel', 'Recusar');
-    if (o.status === 'aceito') { note += '<p class="mut">Confira o Pix na sua conta antes de enviar.</p>'; acts = (window.FRETE_URL && o.to ? o.label ? btn('oprint', 'Imprimir etiqueta') : !sf ? '' : sf.connected ? btn('olabel', 'Gerar etiqueta') : '<a class="btn" data-link href="editar-perfil">Conectar SuperFrete para gerar etiqueta</a>' : '') + `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" value="${esc(tracked.get(o.label)?.tracking)}" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
+    if (o.status === 'aceito') { note += '<p class="mut">O pagamento pelo site ainda não está disponível. Não envie sem ter recebido.</p>'; acts = (window.FRETE_URL && o.to ? o.label ? btn('oprint', 'Imprimir etiqueta') : !sf ? '' : sf.connected ? btn('olabel', 'Gerar etiqueta') : '<a class="btn" data-link href="editar-perfil">Conectar SuperFrete para gerar etiqueta</a>' : '') + `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" value="${esc(tracked.get(o.label)?.tracking)}" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
   } else {
     if (o.status === 'novo') acts = btn('ocancel', 'Cancelar pedido');
-    if (o.status === 'aceito') note = `<p>Pague <b>${brl(o.price + o.ship)}</b> por Pix para:<br><b class="pix">${esc(o.pix)}</b></p>`;
+    if (o.status === 'aceito') note = `<p>Total: <b>${brl(o.price + o.ship)}</b>. O pagamento pelo site ainda não está disponível.</p>`;
     if (o.status === 'enviado') acts = btn('odone', 'Recebi a miniatura', 'pri');
   }
   return `<section class="store"><div class="line"><div><b>${byId.has(o.key) ? `<a data-link href="${esc(o.key)}">${esc(o.name)}</a>` : esc(o.name)}</b><small>${esc(o.cond)}, ${brl(o.price)}${o.ship ? ` + ${WAYS[o.way]} ${brl(o.ship)}` : ''}</small></div><span class="tag">${STATUS[o.status]}</span></div>${note}${trackLine(o)}${acts ? `<div class="row">${acts}</div>` : ''}</section>`;
@@ -299,9 +299,8 @@ async function orderAction(s, id) {
   const done = msg => { Object.assign(o, msg.patch); ordersView(); showMe(); say(msg.text); };
   try {
     if (s === 'oaccept') {
-      if (!cad?.pix) return askCad('Cadastre sua chave Pix antes de aceitar pedidos.');
-      const patch = { status: 'aceito', pix: cad.pix };
-      await set(patch).commit(); done({ patch, text: 'Pedido aceito. O comprador já vê sua chave Pix.' });
+      const patch = { status: 'aceito' };
+      await set(patch).commit(); done({ patch, text: 'Pedido aceito.' });
     } else if (s === 'odone') {
       const patch = { status: 'recebido' };
       await set(patch).commit(); done({ patch, text: 'Recebimento confirmado.' });
@@ -407,6 +406,7 @@ function startCloud() {
       cad = (await mine().collection('private').doc('cadastro').get()).data() || null;
       cep ||= cad?.cep || '';
       // celular salvo antes, na área antiga: preenche o cadastro uma vez
+      if (docType(cad?.doc)) fs.collection('documentos').doc(cad.doc).set({ uid: u.uid }).catch(e => console.error(e));
       if (!cad?.phone) { const old = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp; if (old) cad = { ...cad, phone: old.slice(2) }; }
       loaded = true;
     } catch (e) { console.error(e); }
@@ -520,11 +520,27 @@ async function sellForm(k, i) {
     if (!sf.connected) { if ($('#dlg').open) $('#dlg').close(); go('editar-perfil'); say('Conecte sua SuperFrete para anunciar.'); return $('#sf')?.scrollIntoView(); }
     if (!$('#sell') || handle !== k) return;
   }
-  $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
-    <label>Estado da miniatura<select name="cond">${condOptions()}</select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
-    <label class="btn">${icon('camera')}Suas fotos (até ${MAXPICS})<input type="file" accept="image/*" multiple id="adpics" hidden></label><div id="picks" class="picks"></div>
-    <p class="mut">Fotos do item real vendem mais. Sem elas, o anúncio mostra a imagem da wiki.</p><button class="pri">Publicar anúncio</button></form>`;
+  adWizard(k, i);
+}
+const AD_STEPS = ['Estado', 'Fotos', 'Preço'];
+function adWizard(k, i) {
+  const nav = (n, next) => `<p class="werr" role="alert"></p><div class="wnav">${n === 1 ? '<button type="button" data-s="adclose">Cancelar</button>' : `<button type="button" data-s="adstep" data-i="${n - 1}">Voltar</button>`}<button class="pri">${next}</button></div>`;
+  $('#sell').innerHTML = `<div class="adwiz"><h3>Criar anúncio</h3><ol class="steps">${AD_STEPS.map(t => `<li>${t}</li>`).join('')}</ol>
+    <form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}">
+    <fieldset class="stack" data-step="1"><label>Estado da miniatura<select name="cond">${condOptions()}</select></label><label>Observações (opcional)<textarea name="note" maxlength="500" placeholder="Marcas na cartela, detalhes na pintura…"></textarea></label>${nav(1, 'Continuar')}</fieldset>
+    <fieldset class="stack" data-step="2"><p class="mut">Fotos do item real vendem mais. Sem elas, o anúncio mostra a imagem da wiki.</p>
+      <label class="btn">${icon('camera')}Escolher fotos (até ${MAXPICS})<input type="file" accept="image/*" multiple id="adpics" hidden></label><div id="picks" class="picks"></div>${nav(2, 'Continuar')}</fieldset>
+    <fieldset class="stack" data-step="3"><p class="mut" id="adsum"></p><label>Preço (R$)<input name="price" inputmode="decimal" required placeholder="25,00"></label>${nav(3, 'Publicar anúncio')}</fieldset></form></div>`;
   picks = [];
+  adStep(1);
+}
+function adStep(n) {
+  const f = $('#adform'); if (!f) return;
+  f.querySelectorAll('fieldset').forEach(x => x.hidden = x.disabled = +x.dataset.step !== n);
+  document.querySelectorAll('.adwiz .steps li').forEach((li, i) => { li.classList.toggle('done', i + 1 < n); i + 1 === n ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'); });
+  f.querySelectorAll('.werr').forEach(x => x.textContent = '');
+  f.dataset.at = n;
+  if (n === 3) $('#adsum').textContent = `${f.elements.cond.value}. ${picks.length ? picks.length + (picks.length > 1 ? ' fotos suas.' : ' foto sua.') : 'Sem fotos suas.'}`;
   $('#sell').scrollIntoView();
 }
 
@@ -574,10 +590,10 @@ async function userView(name) {
     const iFollow = !!user && fans.some(d => d.data().by === user.uid);
     const cars = (p.shelf || []).map(x => [byId.get(x.k), Number(x.q) || 0]).filter(x => x[0]);
     const own_ = user?.uid === uid;
-    view.innerHTML = `<div class="hero">${avatar(p.photo)}<div class="who"><h2>${esc(p.name || name)}</h2>
+    view.innerHTML = `<div class="hero">${avatar(p.photo)}<div class="who"><h2>${esc(p.name || name)}</h2><p class="mut at">@${esc(name)}</p>
       <div class="pstats"><p><b>${l.length}</b> à venda</p><p><b>${cars.reduce((a, x) => a + x[1], 0)}</b> coleção</p><p><b id="fans">${fans.length}</b> seguidores</p><p><b>${ing.length}</b> seguindo</p></div></div>
-      <div class="bio"><p class="mut">@${esc(name)}</p>${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
-      <div class="heroacts">${own_ ? `<div class="row"><a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a><button data-act="share">${icon('share')}Compartilhar</button></div>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button></div>`}</div></div>
+      <div class="bio">${p.city ? `<p>${flag(p.city)}${esc(p.city)}</p>` : ''}<p>${esc(p.bio)}</p></div>
+      <div class="heroacts">${own_ ? `<div class="row"><a class="btn" data-link href="editar-perfil">${icon('pencil')}Editar perfil</a><button data-act="share">${icon('share')}Compartilhar</button></div>` : `<div class="row"><button data-s="follow" data-u="${esc(uid)}" aria-pressed="${iFollow}">${iFollow ? 'Seguindo' : 'Seguir'}</button><button data-act="share">${icon('share')}Compartilhar</button></div>`}</div></div>
       <div class="tabs" role="tablist">${[['sale', 'tag', 'Anúncios'], ['shelf', 'car', 'Coleção']].map(([id, ic, t], i) => `<button role="tab" data-s="ptab" data-id="${id}" aria-selected="${!i}" aria-controls="${id}">${icon(ic)}${t}</button>`).join('')}</div>
       <div class="bar"><p></p>${viewToggle()}</div>
       <div id="sale" class="cards" role="tabpanel"></div><div id="shelf" class="cards" role="tabpanel" hidden></div><div id="pager" class="pager" role="navigation" aria-label="Páginas"></div>`;
@@ -626,11 +642,29 @@ const cadOk = () => !!(cad && /^\d{11}$/.test(cad.phone) && docType(cad.doc) && 
 const address = c => `${c.name}\n${c.street}, ${c.number}${c.complement ? ' - ' + c.complement : ''}\n${c.district} - ${c.city}/${c.uf}\nCEP ${c.cep.slice(0, 5)}-${c.cep.slice(5)}`;
 function askCad(msg) { if ($('#dlg').open) $('#dlg').close(); go('editar-perfil'); say(msg); $('#cad')?.scrollIntoView(); }
 const cadField = (label, name, attrs = '') => `<label>${label}<input name="${name}" value="${esc(cad?.[name])}" ${attrs}></label>`;
-const personalFields = () => `${cadField('Nome completo ou razão social', 'name', 'required maxlength="100" autocomplete="name"')}
-    ${cadField('CPF ou CNPJ', 'doc', 'required maxlength="18" autocapitalize="characters" autocomplete="off"')}
-    ${cadField('Data de nascimento (para CPF)', 'birth', 'type="date" autocomplete="bday"')}
-    <div class="phone"><label>DDD<input name="ddd" required inputmode="numeric" maxlength="2" placeholder="51" value="${esc((cad?.phone || '').slice(0, 2))}"></label><label>Celular<input name="cel" required inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc((cad?.phone || '').slice(2))}"></label></div>
-    ${cadField('Chave Pix (opcional, para receber por vendas)', 'pix', 'maxlength="100" autocomplete="off" autocapitalize="none"')}`;
+// máscara do número conforme o tipo; o CNPJ novo aceita letras nas 12 primeiras posições
+function maskDoc(v, kind) {
+  const cpf = kind === 'cpf', d = String(v).toUpperCase().replace(cpf ? /\D/g : /[^0-9A-Z]/g, '').slice(0, cpf ? 11 : 14);
+  return [...d].map((c, i) => ((cpf ? { 3: '.', 6: '.', 9: '-' } : { 2: '.', 5: '.', 8: '/', 12: '-' })[i] || '') + c).join('');
+}
+console.assert(maskDoc('52998224725', 'cpf') === '529.982.247-25' && maskDoc('12abc34501de35', 'cnpj') === '12.ABC.345/01DE-35' && maskDoc('529a', 'cpf') === '529', 'maskDoc');
+const KINDS = { cpf: { name: 'Nome completo', doc: 'CPF', ph: '000.000.000-00', mode: 'numeric' }, cnpj: { name: 'Razão social', doc: 'CNPJ', ph: '00.000.000/0000-00', mode: 'text' } };
+function setKind(f, kind) {
+  const k = KINDS[kind], el = f.elements.doc;
+  el.value = maskDoc(el.value, kind); el.placeholder = k.ph; el.inputMode = k.mode;
+  f.querySelector('.docname').textContent = k.doc; f.querySelector('.fullname').textContent = k.name;
+  f.querySelector('.birth').hidden = kind !== 'cpf';
+}
+document.addEventListener('change', e => { if (e.target.name === 'kind' && e.target.form?.id === 'cad') setKind(e.target.form, e.target.value); });
+document.addEventListener('input', e => { const f = e.target.form; if (e.target.name === 'doc' && f?.id === 'cad') e.target.value = maskDoc(e.target.value, f.elements.kind.value); });
+const personalFields = () => {
+  const kind = docType(cad?.doc) || 'cpf', k = KINDS[kind];
+  return `<div class="seg" role="radiogroup" aria-label="Tipo de documento">${Object.keys(KINDS).map(x => `<label><input type="radio" name="kind" value="${x}" ${x === kind ? 'checked' : ''}><span>${KINDS[x].doc}</span></label>`).join('')}</div>
+    <label><span class="fullname">${k.name}</span><input name="name" required maxlength="100" autocomplete="name" value="${esc(cad?.name)}"></label>
+    <label><span class="docname">${k.doc}</span><input name="doc" required maxlength="18" autocapitalize="characters" autocomplete="off" inputmode="${k.mode}" placeholder="${k.ph}" value="${esc(maskDoc(cad?.doc || '', kind))}"></label>
+    <label class="birth" ${kind === 'cpf' ? '' : 'hidden'}>Data de nascimento<input name="birth" type="date" autocomplete="bday" value="${esc(cad?.birth)}"></label>
+    <div class="phone"><label>DDD<input name="ddd" required inputmode="numeric" maxlength="2" placeholder="51" value="${esc((cad?.phone || '').slice(0, 2))}"></label><label>Celular<input name="cel" required inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc((cad?.phone || '').slice(2))}"></label></div>`;
+};
 const addressFields = () => `${cadField('CEP', 'cep', 'required inputmode="numeric" maxlength="9" autocomplete="postal-code" placeholder="90000-000"')}
     ${cadField('Rua', 'street', 'required maxlength="100" autocomplete="address-line1"')}
     <div class="phone">${cadField('Número', 'number', 'required maxlength="10"')}${cadField('Complemento', 'complement', 'maxlength="60" autocomplete="address-line2"')}</div>
@@ -639,7 +673,7 @@ const addressFields = () => `${cadField('CEP', 'cep', 'required inputmode="numer
     ${cadField('UF', 'uf', 'required maxlength="2" autocapitalize="characters" autocomplete="address-level1"')}
     <label class="check"><input type="checkbox" name="ok" required ${cad?.ok ? 'checked' : ''}>Autorizo o uso destes dados nas minhas compras e vendas na G164.</label>`;
 function cadForm() {
-  return `<h3>Dados para comprar e vender</h3><p class="mut">Privados: só você vê. Ao fazer um pedido, o vendedor recebe seu nome, CPF/CNPJ e endereço; ao aceitar um, o comprador vê sua chave Pix.</p><form id="cad" class="stack">
+  return `<h3>Dados para comprar e vender</h3><p class="mut">Privados: só você vê. Ao fazer um pedido, o vendedor recebe seu nome, CPF/CNPJ e endereço.</p><form id="cad" class="stack">
     ${personalFields()}
     ${addressFields()}
     <button class="pri">Salvar dados</button></form>`;
@@ -684,6 +718,20 @@ function cadError(f, name, msg) {
   el?.focus();
 }
 document.addEventListener('input', e => { const x = e.target.closest('#wiz form')?.querySelector('fieldset:not([hidden]) .werr, :scope > .werr'); if (x) x.textContent = ''; });
+// documentos/{número} diz de quem é cada CPF/CNPJ: as regras só deixam ler o próprio ou um que não existe
+const docRef = doc => fs.collection('documentos').doc(doc);
+async function docTaken(doc) {
+  try { const d = await docRef(doc).get(); return d.exists && d.data().uid !== user.uid ? 'Este CPF/CNPJ já está cadastrado em outra conta.' : ''; }
+  catch (e) { if (e.code !== 'permission-denied') console.error(e); return e.code === 'permission-denied' ? 'Este CPF/CNPJ já está cadastrado em outra conta.' : 'Não consegui verificar o CPF/CNPJ. Confira a internet e tente de novo.'; }
+}
+async function saveCad(data) {
+  const old = cad?.doc, b = fs.batch();
+  // o registro antigo sai junto, se for meu
+  if (old && old !== data.doc && await docRef(old).get().then(d => d.exists, () => false)) b.delete(docRef(old));
+  b.set(mine().collection('private').doc('cadastro'), data);
+  b.set(docRef(data.doc), { uid: user.uid });
+  await b.commit();
+}
 async function firstStep(f) {
   const v = f.elements.username.value.trim().toLowerCase(), button = f.querySelector('.pri');
   const problem = userProblem(v) || (v ? '' : 'Escolha um nome de usuário.');
@@ -712,12 +760,13 @@ document.addEventListener('input', async e => {
 document.addEventListener('submit', async e => {
   const f = e.target; if (f.id !== 'cad') return;
   e.preventDefault(); if (!need()) return;
-  const v = Object.fromEntries(['name', 'doc', 'birth', 'pix', 'cep', 'street', 'number', 'complement', 'district', 'city', 'uf'].map(k => [k, f.elements[k].value.trim()]));
+  const v = Object.fromEntries(['name', 'doc', 'birth', 'cep', 'street', 'number', 'complement', 'district', 'city', 'uf'].map(k => [k, f.elements[k].value.trim()]));
   v.doc = v.doc.toUpperCase().replace(/[^0-9A-Z]/g, ''); v.cep = v.cep.replace(/\D/g, ''); v.uf = v.uf.toUpperCase();
+  const kind = f.elements.kind.value;
   const ddd = f.elements.ddd.value.replace(/\D/g, ''), cel = f.elements.cel.value.replace(/\D/g, ''), type = docType(v.doc);
   v.phone = ddd + cel;
   const personal = () => !v.name ? ['name', 'Escreva seu nome completo.']
-    : !type ? ['doc', 'Confira o CPF ou CNPJ: os números não batem.']
+    : type !== kind ? ['doc', `Confira o ${KINDS[kind].doc}: os números não batem.`]
     : type === 'cpf' && !(v.birth && adult(v.birth)) ? ['birth', 'Informe a data de nascimento. É preciso ter 18 anos para comprar e vender.']
     : !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel)) ? ['cel', 'Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).'] : null;
   const address = () => v.cep.length !== 8 ? ['cep', 'Digite um CEP com 8 números.']
@@ -726,17 +775,27 @@ document.addEventListener('submit', async e => {
   const wiz = $('#wiz'), step = +wiz?.dataset.at;
   const bad = step === 2 ? personal() : personal() || address();
   if (bad) { if (wiz && step === 3 && personal()) showStep(2); return cadError(f, ...bad); }
+  const button = f.querySelector('fieldset:not([hidden]) .pri') || f.querySelector('.pri');
+  button.disabled = true;
+  const taken = await docTaken(v.doc);
+  button.disabled = false;
+  if (taken) { if (wiz && step === 3) showStep(2); return cadError(f, 'doc', taken); }
   if (step === 2) return showStep(3);
   if (type === 'cnpj') v.birth = '';
   const isNew = !!(wiz && $('#pf'));
   if (isNew) {
-    const button = f.querySelector('fieldset:not([hidden]) .pri'); button.disabled = true;
+    button.disabled = true;
     const created = await saveProfile($('#pf'), `${v.city} - ${v.uf}`);
     button.disabled = false;
     if (!created) return showStep(1);
   }
-  cad = { ...v, ok: now() }; cep = v.cep;
-  mine().collection('private').doc('cadastro').set(cad).then(() => fs.collection('contacts').doc(user.uid).delete()).catch(failed);
+  const data = { ...v, ok: now() };
+  button.disabled = true;
+  try { await saveCad(data); }
+  catch (err) { console.error(err); button.disabled = false; return cadError(f, 'doc', 'Não consegui salvar. O CPF/CNPJ pode já estar em outra conta, ou faltou internet.'); }
+  button.disabled = false;
+  cad = data; cep = v.cep;
+  fs.collection('contacts').doc(user.uid).delete().catch(e => console.error(e));
   syncZip();
   if (!wiz) return say('Dados salvos.');
   wiz.remove();
@@ -937,6 +996,7 @@ async function erase() {
   const last = fs.batch(); last.delete(fs.collection('profiles').doc(user.uid));
   if (profile?.username) last.delete(fs.collection('usernames').doc(profile.username));
   await last.commit();
+  if (cad?.doc) await fs.collection('documentos').doc(cad.doc).delete().catch(e => console.error(e)); // libera o CPF/CNPJ
   await user.delete();
   say('Conta excluída.');
 }
@@ -977,6 +1037,8 @@ document.addEventListener('click', async e => {
   }
   else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#ufflag').innerHTML = flag(t.dataset.v); f.querySelector('#towns').innerHTML = ''; }
   else if (s === 'wstep') showStep(+t.dataset.i);
+  else if (s === 'adstep') adStep(+t.dataset.i);
+  else if (s === 'adclose') { picks = []; $('#sell').innerHTML = ''; }
   else if (s === 'order') placeOrders(t);
   else if (['oaccept', 'ocancel', 'odone'].includes(s)) orderAction(s, id);
   else if (s === 'olabel' || s === 'oprint') labelAction(s, id, t);
@@ -1005,8 +1067,10 @@ document.addEventListener('submit', async e => {
     return;
   }
   if (f.id === 'pf') return $('#wiz') ? firstStep(f) : saveProfile(f);
-  const price = money(f.price.value);
-  if (!price) return say('Digite um preço maior que zero.');
+  if (f.id === 'adform' && +f.dataset.at < 3) return adStep(+f.dataset.at + 1);
+  const price = money(f.price.value), bad = !price || price >= 1000000;
+  if (bad && f.id === 'adform') return f.querySelector('fieldset:not([hidden]) .werr').textContent = 'Digite um preço maior que zero.';
+  if (bad) return say('Digite um preço maior que zero.');
   if (f.id === 'adform') {
     const { k, i } = f.dataset, ref = listings().doc(), list = units(k).map(x => ({ ...x }));
     list[+i].l = ref.id;
