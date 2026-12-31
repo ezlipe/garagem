@@ -3,7 +3,7 @@ import { test, before, beforeEach, after } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp } from 'firebase/firestore';
 
 let env;
 const google = { firebase: { sign_in_provider: 'google.com' } };
@@ -123,11 +123,18 @@ test('nome de usuário: único, um por pessoa e sem troca', async () => {
   await ok(claim('ana', 'ana'));
   await ok(getDoc(doc(anon(), 'usernames/ana')));
   await no(claim('bia', 'ana'));
-  await no(claim('ana', 'outro-nome'));
   await no(setDoc(doc(as('bia'), 'profiles/bia'), { name: 'b', username: 'ana' }));
   await no(deleteDoc(doc(as('ana'), 'usernames/ana')));
   await no(deleteDoc(doc(as('ana'), 'profiles/ana')));
   await ok(setDoc(doc(as('ana'), 'profiles/ana'), { shelf: [] }, { merge: true }));
+  const rename = (from, to, at = serverTimestamp()) => { const db = as('ana'), b = writeBatch(db); b.delete(doc(db, 'usernames/' + from)); b.set(doc(db, 'usernames/' + to), { uid: 'ana' }); b.set(doc(db, 'profiles/ana'), { name: 'ana', username: to, usernameAt: at }); return b.commit(); };
+  await no(rename('ana', 'ana2', new Date(0))); // só vale a hora do servidor
+  await no(claim('ana', 'sem-apagar-o-antigo'));
+  await ok(rename('ana', 'ana2'));
+  await no(rename('ana2', 'ana3')); // antes de 30 dias
+  await no(updateDoc(doc(as('ana'), 'profiles/ana'), { usernameAt: new Date(0) }));
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'profiles/ana'), { usernameAt: new Date(Date.now() - 31 * 864e5) }));
+  await ok(rename('ana2', 'ana'));
   const db = as('ana'), b = writeBatch(db); b.delete(doc(db, 'usernames/ana')); b.delete(doc(db, 'profiles/ana'));
   await ok(b.commit());
 });
@@ -178,11 +185,13 @@ test('CPF/CNPJ: um por conta, e ninguém lê o dos outros', async () => {
   await no(getDoc(cad('bia') && doc(as('bia'), 'users/ana/private/cadastro')));
   await no(save('bia', '111'));
   await no(deleteDoc(doc(as('bia'), 'documentos/111')));
-  await no(save('ana', '333')); // o antigo tem de sair junto
-  await ok(save('ana', '333', '111'));
+  await no(save('ana', '333')); // depois de salvo, o documento não muda
+  await no(save('ana', '333', '111'));
+  await ok(setDoc(doc(as('ana'), 'profiles/ana'), { name: 'a' }));
+  await no(deleteDoc(cad('ana'))); // não dá para apagar e cadastrar outro
+  const db = as('ana'), b = writeBatch(db); b.delete(doc(db, 'profiles/ana')); b.delete(doc(db, 'users/ana/private/cadastro')); await ok(b.commit());
+  await ok(deleteDoc(doc(as('ana'), 'documentos/111')));
   await ok(save('bia', '111'));
-  const db = as('ana'), b = writeBatch(db); b.delete(doc(db, 'users/ana/private/cadastro')); await ok(b.commit());
-  await ok(deleteDoc(doc(as('ana'), 'documentos/333')));
   // cadastro de antes do registro: no login o documento é registrado
   await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'users/eva/private/cadastro'), { doc: '444' }));
   await ok(setDoc(doc(as('eva'), 'documentos/444'), { uid: 'eva' }));

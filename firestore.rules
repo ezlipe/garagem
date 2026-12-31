@@ -29,16 +29,15 @@ service cloud.firestore {
 
     // coleção, valores pagos e vendas: só o dono
     match /users/{uid}/{col}/{rest=**} {
-      allow read, delete: if me(uid);
-      allow create, update: if me(uid) && col != 'private';
+      allow read: if me(uid);
+      allow create, update, delete: if me(uid) && col != 'private';
     }
-    // cadastro privado: só grava quem é o dono do CPF/CNPJ registrado; ao trocar, o registro antigo sai junto
+    // cadastro privado: o CPF/CNPJ é registrado para a conta e não muda mais; só sai junto com o perfil
     match /users/{uid}/private/cadastro {
       allow create: if me(uid) && getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid;
-      allow update: if me(uid) && getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid
-        && (resource.data.doc == request.resource.data.doc
-          || !existsAfter(/databases/$(database)/documents/documentos/$(resource.data.doc))
-          || getAfter(/databases/$(database)/documents/documentos/$(resource.data.doc)).data.uid != uid);
+      allow update: if me(uid) && request.resource.data.doc == resource.data.doc
+        && getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid;
+      allow delete: if me(uid) && !existsAfter(/databases/$(database)/documents/profiles/$(uid));
     }
     // um CPF/CNPJ por conta. Só dá para ler o próprio ou um livre; os outros respondem "negado".
     match /documentos/{doc} {
@@ -53,14 +52,24 @@ service cloud.firestore {
     // perfil público
     match /profiles/{uid} {
       allow read: if true;
+      function unchanged() {
+        return request.resource.data.get('usernameAt', null) == resource.data.get('usernameAt', null)
+          && (!('username' in resource.data) || request.resource.data.get('username', '') == resource.data.username);
+      }
+      // trocar de nome: uma vez a cada 30 dias, com a hora do servidor, e o nome antigo fica livre
+      function renamed() {
+        return 'username' in resource.data && 'username' in request.resource.data
+          && request.resource.data.username != resource.data.username
+          && request.resource.data.usernameAt == request.time
+          && (!('usernameAt' in resource.data) || request.time > resource.data.usernameAt + duration.value(30, 'd'))
+          && !existsAfter(/databases/$(database)/documents/usernames/$(resource.data.username));
+      }
       allow create, update: if me(uid)
         && (!('photo' in request.resource.data) || (text(request.resource.data.photo, 100000)
           && (request.resource.data.photo == '' || request.resource.data.photo.matches('https://.*')
             || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]*'))))
-        && request.resource.data.keys().hasOnly(['username', 'name', 'city', 'bio', 'photo', 'showCollection', 'shelf'])
-        // escolhido uma vez: não troca nem some
-        && (resource == null || !('username' in resource.data)
-          || ('username' in request.resource.data && request.resource.data.username == resource.data.username))
+        && request.resource.data.keys().hasOnly(['username', 'usernameAt', 'name', 'city', 'bio', 'photo', 'showCollection', 'shelf'])
+        && (resource == null ? !('usernameAt' in request.resource.data) : unchanged() || renamed())
         && (!('username' in request.resource.data)
           || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid);
       allow delete: if me(uid) && (resource == null || !('username' in resource.data)
@@ -74,7 +83,8 @@ service cloud.firestore {
         && !(name in ['garagem', 'escanear', 'mercado', 'vendidos', 'carrinho', 'editar-perfil', 'catalogo', 'cadastro', 'admin', 'pedidos', 'perfil', 'login', 'sair', 'index', 'config', 'social', 'manifest', 'ajuda'])
         && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.username == name;
       allow delete: if me(resource.data.uid)
-        && !existsAfter(/databases/$(database)/documents/profiles/$(request.auth.uid));
+        && (!existsAfter(/databases/$(database)/documents/profiles/$(request.auth.uid))
+          || getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.username != name);
     }
     // celular salvo por versões antigas: só o dono lê e apaga (hoje fica no cadastro privado)
     match /contacts/{uid} {

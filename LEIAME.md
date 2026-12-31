@@ -58,7 +58,7 @@ As bandeiras dos estados vêm do pacote [flags-brasil](https://github.com/Strate
 
 - Até 6 fotos por anúncio, guardadas em `listings/{id}/photos`.
 - O carrinho fica no aparelho. O frete é cotado pelo servidor abaixo; sem ele, é simulado.
-- Pedidos ficam em `orders/{id do anúncio}`: o vendedor aceita, envia com rastreio, o comprador confirma. O pagamento pelo site ainda não existe (será por um gateway). Cada CPF/CNPJ só entra em uma conta: `documentos/{número}` guarda de quem é.
+- Pedidos ficam em `orders/{id do anúncio}`: o vendedor aceita, envia com rastreio, o comprador confirma. O pagamento pelo site ainda não existe (será por um gateway). Cada CPF/CNPJ só entra em uma conta e não muda depois: `documentos/{número}` guarda de quem é. Para CNPJ, a razão social é consultada na BrasilAPI (o número é enviado a ela). O nome de usuário muda uma vez a cada 30 dias.
 
 ## Detalhes do modelo
 

@@ -211,7 +211,7 @@ function orderCard(o) {
   if (selling) {
     note = `<p class="address">${esc(o.address)}<br>CPF/CNPJ ${esc(o.doc)}</p>`;
     if (o.status === 'novo') acts = btn('oaccept', 'Aceitar pedido', 'pri') + btn('ocancel', 'Recusar');
-    if (o.status === 'aceito') { note += '<p class="mut">O pagamento pelo site ainda não está disponível. Não envie sem ter recebido.</p>'; acts = (window.FRETE_URL && o.to ? o.label ? btn('oprint', 'Imprimir etiqueta') : !sf ? '' : sf.connected ? btn('olabel', 'Gerar etiqueta') : '<a class="btn" data-link href="editar-perfil">Conectar SuperFrete para gerar etiqueta</a>' : '') + `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" value="${esc(tracked.get(o.label)?.tracking)}" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
+    if (o.status === 'aceito') { note += '<p class="mut">O pagamento pelo site ainda não está disponível. Não envie sem ter recebido.</p>'; acts = (window.FRETE_URL && o.to ? o.label ? btn('oprint', 'Imprimir etiqueta') : !sf ? '' : sf.connected ? btn('olabel', 'Gerar etiqueta') : '<button data-s="gosf">Conectar SuperFrete para gerar etiqueta</button>' : '') + `<form class="row shipform" data-id="${esc(o.id)}"><input name="tracking" maxlength="40" value="${esc(tracked.get(o.label)?.tracking)}" placeholder="Código de rastreio" aria-label="Código de rastreio"><button class="pri">Marcar como enviado</button></form>` + btn('ocancel', 'Cancelar venda'); }
   } else {
     if (o.status === 'novo') acts = btn('ocancel', 'Cancelar pedido');
     if (o.status === 'aceito') note = `<p>Total: <b>${brl(o.price + o.ship)}</b>. O pagamento pelo site ainda não está disponível.</p>`;
@@ -517,7 +517,7 @@ async function sellForm(k, i) {
     $('#sell').innerHTML = '<p class="mut">Conferindo sua SuperFrete…</p>';
     try { const a = await frete('account', {}); if (user?.uid !== uid) return; sf = a; sfFor = uid; }
     catch (e) { console.error(e); if ($('#sell')) $('#sell').innerHTML = ''; return say('Não consegui conferir sua SuperFrete. Tente de novo.'); }
-    if (!sf.connected) { if ($('#dlg').open) $('#dlg').close(); go('editar-perfil'); say('Conecte sua SuperFrete para anunciar.'); return $('#sf')?.scrollIntoView(); }
+    if (!sf.connected) { if ($('#dlg').open) $('#dlg').close(); editSec = 'sf'; go('editar-perfil'); return say('Conecte sua SuperFrete para anunciar.'); }
     if (!$('#sell') || handle !== k) return;
   }
   adWizard(k, i);
@@ -640,7 +640,7 @@ console.assert(docType('529.982.247-25') === 'cpf' && docType('11.222.333/0001-8
 const adult = birth => { const d = new Date(birth + 'T00:00'); d.setFullYear(d.getFullYear() + 18); return d <= new Date(); };
 const cadOk = () => !!(cad && /^\d{11}$/.test(cad.phone) && docType(cad.doc) && cad.name && cad.cep && cad.street && cad.number && cad.district && cad.city && UFS.includes(cad.uf));
 const address = c => `${c.name}\n${c.street}, ${c.number}${c.complement ? ' - ' + c.complement : ''}\n${c.district} - ${c.city}/${c.uf}\nCEP ${c.cep.slice(0, 5)}-${c.cep.slice(5)}`;
-function askCad(msg) { if ($('#dlg').open) $('#dlg').close(); go('editar-perfil'); say(msg); $('#cad')?.scrollIntoView(); }
+function askCad(msg) { if ($('#dlg').open) $('#dlg').close(); editSec = 'dados'; go('editar-perfil'); say(msg); }
 const cadField = (label, name, attrs = '') => `<label>${label}<input name="${name}" value="${esc(cad?.[name])}" ${attrs}></label>`;
 // máscara do número conforme o tipo; o CNPJ novo aceita letras nas 12 primeiras posições
 function maskDoc(v, kind) {
@@ -657,11 +657,38 @@ function setKind(f, kind) {
 }
 document.addEventListener('change', e => { if (e.target.name === 'kind' && e.target.form?.id === 'cad') setKind(e.target.form, e.target.value); });
 document.addEventListener('input', e => { const f = e.target.form; if (e.target.name === 'doc' && f?.id === 'cad') e.target.value = maskDoc(e.target.value, f.elements.kind.value); });
+const cadKind = () => docType(cad?.doc) || 'cpf';
+// a razão social vem da Receita (BrasilAPI); se a consulta falhar, a pessoa digita
+async function lookupCnpj(f) {
+  const el = f?.elements.name, hint = f?.querySelector('.cnpjhint'), doc = f?.elements.doc.value.replace(/[^0-9A-Z]/gi, '').toUpperCase();
+  if (!el) return;
+  const on = f.elements.kind.value === 'cnpj' && docType(doc) === 'cnpj';
+  if (!on) { if (el.dataset.auto) { delete el.dataset.auto; el.readOnly = false; el.value = ''; } hint.textContent = ''; return; }
+  if (el.dataset.auto === doc) return;
+  hint.textContent = 'Consultando a Receita…';
+  const still = () => f.isConnected && f.elements.kind.value === 'cnpj' && f.elements.doc.value.replace(/[^0-9A-Z]/gi, '').toUpperCase() === doc;
+  try {
+    const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${doc}`), a = res.ok ? await res.json() : null;
+    if (!still()) return;
+    if (!a?.razao_social) throw new Error('CNPJ ' + res.status);
+    const changed = el.value !== a.razao_social.slice(0, 100);
+    el.value = a.razao_social.slice(0, 100); el.readOnly = true; el.dataset.auto = doc;
+    const status = a.descricao_situacao_cadastral;
+    hint.textContent = 'Razão social conforme a Receita Federal.' + (status && status !== 'ATIVA' ? ` Situação do CNPJ: ${status}.` : '');
+    if (changed && f.closest('#edit')) autoSave('cad');
+  } catch (e) {
+    console.error(e); if (!still()) return;
+    el.readOnly = false; delete el.dataset.auto; hint.textContent = 'Não consegui consultar a Receita. Digite a razão social.';
+  }
+}
+document.addEventListener('input', e => { if (e.target.form?.id === 'cad' && e.target.name === 'doc') lookupCnpj(e.target.form); });
+document.addEventListener('change', e => { if (e.target.form?.id === 'cad' && e.target.name === 'kind') lookupCnpj(e.target.form); });
 const personalFields = () => {
-  const kind = docType(cad?.doc) || 'cpf', k = KINDS[kind];
-  return `<div class="seg" role="radiogroup" aria-label="Tipo de documento">${Object.keys(KINDS).map(x => `<label><input type="radio" name="kind" value="${x}" ${x === kind ? 'checked' : ''}><span>${KINDS[x].doc}</span></label>`).join('')}</div>
-    <label><span class="fullname">${k.name}</span><input name="name" required maxlength="100" autocomplete="name" value="${esc(cad?.name)}"></label>
-    <label><span class="docname">${k.doc}</span><input name="doc" required maxlength="18" autocapitalize="characters" autocomplete="off" inputmode="${k.mode}" placeholder="${k.ph}" value="${esc(maskDoc(cad?.doc || '', kind))}"></label>
+  // depois de salvo, o CPF/CNPJ não muda mais
+  const kind = cadKind(), k = KINDS[kind], locked = !!docType(cad?.doc);
+  return `<div class="seg" role="radiogroup" aria-label="Tipo de documento">${Object.keys(KINDS).map(x => `<label><input type="radio" name="kind" value="${x}" ${x === kind ? 'checked' : ''} ${locked ? 'disabled' : ''}><span>${KINDS[x].doc}</span></label>`).join('')}</div>
+    <label><span class="docname">${k.doc}</span><input name="doc" ${locked ? 'readonly' : ''} required maxlength="18" autocapitalize="characters" autocomplete="off" inputmode="${k.mode}" placeholder="${k.ph}" value="${esc(maskDoc(cad?.doc || '', kind))}">${locked ? `<small class="fine">O ${k.doc} não pode ser alterado.</small>` : ''}</label>
+    <label><span class="fullname">${k.name}</span><input name="name" required maxlength="100" autocomplete="name" value="${esc(cad?.name)}"><small class="fine cnpjhint" aria-live="polite"></small></label>
     <label class="birth" ${kind === 'cpf' ? '' : 'hidden'}>Data de nascimento<input name="birth" type="date" autocomplete="bday" value="${esc(cad?.birth)}"></label>
     <div class="phone"><label>DDD<input name="ddd" required inputmode="numeric" maxlength="2" placeholder="51" value="${esc((cad?.phone || '').slice(0, 2))}"></label><label>Celular<input name="cel" required inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc((cad?.phone || '').slice(2))}"></label></div>`;
 };
@@ -725,9 +752,7 @@ async function docTaken(doc) {
   catch (e) { if (e.code !== 'permission-denied') console.error(e); return e.code === 'permission-denied' ? 'Este CPF/CNPJ já está cadastrado em outra conta.' : 'Não consegui verificar o CPF/CNPJ. Confira a internet e tente de novo.'; }
 }
 async function saveCad(data) {
-  const old = cad?.doc, b = fs.batch();
-  // o registro antigo sai junto, se for meu
-  if (old && old !== data.doc && await docRef(old).get().then(d => d.exists, () => false)) b.delete(docRef(old));
+  const b = fs.batch();
   b.set(mine().collection('private').doc('cadastro'), data);
   b.set(docRef(data.doc), { uid: user.uid });
   await b.commit();
@@ -755,11 +780,10 @@ document.addEventListener('input', async e => {
     if (f.elements.cep.value.replace(/\D/g, '') !== zip) return;
     if (a.erro) return say('CEP não encontrado. Confira o número.');
     for (const [k, v] of [['street', a.logradouro], ['district', a.bairro], ['city', a.localidade], ['uf', a.uf]]) if (v) f.elements[k].value = v;
+    if (f.closest('#edit')) autoSave('cad');
   } catch (err) { console.error(err); say('Não consegui buscar o CEP. Preencha o endereço à mão.'); }
 });
-document.addEventListener('submit', async e => {
-  const f = e.target; if (f.id !== 'cad') return;
-  e.preventDefault(); if (!need()) return;
+function readCad(f) {
   const v = Object.fromEntries(['name', 'doc', 'birth', 'cep', 'street', 'number', 'complement', 'district', 'city', 'uf'].map(k => [k, f.elements[k].value.trim()]));
   v.doc = v.doc.toUpperCase().replace(/[^0-9A-Z]/g, ''); v.cep = v.cep.replace(/\D/g, ''); v.uf = v.uf.toUpperCase();
   const kind = f.elements.kind.value;
@@ -772,6 +796,25 @@ document.addEventListener('submit', async e => {
   const address = () => v.cep.length !== 8 ? ['cep', 'Digite um CEP com 8 números.']
     : ['street', 'number', 'district', 'city'].some(k => !v[k]) ? [['street', 'number', 'district', 'city'].find(k => !v[k]), 'Preencha todos os campos do endereço.']
     : !UFS.includes(v.uf) ? ['uf', 'Confira a UF. Exemplo: RS.'] : null;
+  return { v, type, personal, address };
+}
+async function saveCadForm() {
+  const f = $('#edit #cad'); if (!f) return;
+  const { v, type, personal, address } = readCad(f), bad = personal() || address();
+  if (bad) return note(bad[1], true, f);
+  if (type === 'cnpj') v.birth = '';
+  if (Object.keys(v).every(k => v[k] === (cad?.[k] ?? ''))) return;
+  const data = { ...v, ok: now() };
+  note('Salvando…', false, f);
+  try { await saveCad(data); }
+  catch (e) { console.error(e); return note('Não consegui salvar. Confira a internet.', true, f); }
+  cad = data; cep = v.cep; syncZip(); note('Salvo.', false, f);
+}
+document.addEventListener('submit', async e => {
+  const f = e.target; if (f.id !== 'cad') return;
+  e.preventDefault(); if (!need()) return;
+  if (!$('#wiz')) return autoSave('cad');
+  const { v, type, personal, address } = readCad(f);
   const wiz = $('#wiz'), step = +wiz?.dataset.at;
   const bad = step === 2 ? personal() : personal() || address();
   if (bad) { if (wiz && step === 3 && personal()) showStep(2); return cadError(f, ...bad); }
@@ -797,7 +840,6 @@ document.addEventListener('submit', async e => {
   cad = data; cep = v.cep;
   fs.collection('contacts').doc(user.uid).delete().catch(e => console.error(e));
   syncZip();
-  if (!wiz) return say('Dados salvos.');
   wiz.remove();
   isNew ? go(profile.username) : render();
   say(isNew ? 'Conta criada.' : 'Cadastro completo.');
@@ -881,6 +923,26 @@ function adminView() {
   reportList();
 }
 
+const SECTIONS = [['perfil', 'Perfil'], ['dados', 'Dados cadastrais'], ['endereco', 'Endereço de entrega'], ['sf', 'SuperFrete'], ['ia', 'Leitura por IA'], ['conta', 'Conta']];
+let editSec = 'perfil';
+function showSection(id) {
+  if (!$(`#edit [data-sec="${id}"]`)) id = 'perfil';
+  editSec = id;
+  document.querySelectorAll('#edit [data-sec]').forEach(x => x.hidden = x.dataset.sec !== id);
+  document.querySelectorAll('.sidenav button').forEach(x => x.dataset.id === id ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
+  $('#cad')?.classList.toggle('off', id !== 'dados' && id !== 'endereco');
+  $('.sidenav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+// nome de usuário: uma troca a cada 30 dias (as regras do Firebase conferem)
+const nextRename = (at = profile?.usernameAt?.toMillis?.()) => at && at + 30 * 864e5 > Date.now() ? at + 30 * 864e5 : 0;
+console.assert(!nextRename(0) && !nextRename(Date.now() - 31 * 864e5) && nextRename(Date.now()), 'nextRename');
+const renameHint = () => nextRename() ? `Você poderá mudar de novo em ${new Date(nextRename()).toLocaleDateString('pt-BR')}.` : 'Dá para mudar uma vez a cada 30 dias. O endereço antigo deixa de funcionar.';
+// aviso de "salvo" (ou do problema) na própria seção
+function note(msg, bad, form) {
+  const el = form?.querySelector('section:not([hidden]) .saved') || document.querySelector('#edit section:not([hidden]) .saved');
+  if (!el) return say(msg);
+  el.textContent = msg; el.classList.toggle('bad', !!bad);
+}
 function editView() {
   const view = $('#view');
   if (!fs) { view.innerHTML = '<p>O login precisa da configuração do Firebase (veja o LEIAME).</p>'; return; }
@@ -888,24 +950,36 @@ function editView() {
   if (!user) { view.innerHTML = '<h2>Entrar</h2><p>Entre para salvar sua coleção, anunciar e falar com vendedores. O login é feito pelo Google; o site não recebe nem guarda sua senha.</p><button class="pri" data-s="login">Entrar com o Google</button>'; return; }
   if (!loaded) { view.innerHTML = '<p>Não consegui carregar seu perfil. Confira a internet e recarregue a página.</p><button data-s="logout">Sair</button>'; return; }
   if (!profile?.username || !cadOk()) return wizard();
+  if ($('#edit')?.dataset.uid === user.uid) return showSection(editSec); // redesenhar apagaria o que está sendo digitado
   const p = profile;
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
   newPhoto = null;
-  view.innerHTML = `<h2>Editar perfil</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}<form id="pf" class="stack">
-    <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
-    <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" aria-describedby="userhint" disabled></span><small id="userhint">O nome de usuário não pode ser mudado.</small></label>
-    <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
-    <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label>
-    <label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
-    <label>Estado<span class="uf"><span id="ufflag">${flag(town)}</span><input name="uf" disabled value="${esc(town.slice(-2))}"></span></label>
-    <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>
-    <button class="pri">Salvar perfil</button></form>
-    ${cadForm()}${window.FRETE_URL ? '<div id="sf"></div>' : ''}${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
+  const secs = SECTIONS.filter(([id]) => id !== 'sf' || window.FRETE_URL);
+  const saved = '<p class="saved" role="status"></p>';
+  view.innerHTML = `<div id="edit" data-uid="${esc(user.uid)}"><h2>Editar perfil</h2><p class="mut">As alterações são salvas sozinhas quando você sai do campo.</p>
+    <div class="editgrid"><div class="sidenav" role="navigation" aria-label="Seções do perfil">${secs.map(([id, t]) => `<button data-s="sec" data-id="${id}">${t}</button>`).join('')}</div><div>
+    <section data-sec="perfil"><h3>Perfil</h3>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}<form id="pf" class="stack">
+      <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
+      <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" aria-describedby="userhint" ${nextRename() ? 'disabled' : ''}></span><small id="userhint" aria-live="polite">${renameHint()}</small></label>
+      <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
+      <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label>
+      <label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
+      <label>Estado<span class="uf"><span id="ufflag">${flag(town)}</span><input name="uf" disabled value="${esc(town.slice(-2))}"></span></label>
+      <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>${saved}</form></section>
+    <form id="cad" class="stack">
+      <section class="stack" data-sec="dados"><h3>Dados cadastrais</h3><p class="mut">Privados: só você vê. O vendedor recebe seu nome e CPF/CNPJ quando você faz um pedido.</p>${personalFields()}${saved}</section>
+      <section class="stack" data-sec="endereco"><h3>Endereço de entrega</h3><p class="mut">Usado nas entregas e etiquetas. O vendedor recebe quando você faz um pedido.</p>${addressFields()}${saved}</section></form>
+    ${window.FRETE_URL ? '<section data-sec="sf"><div id="sf"><h3>SuperFrete</h3><p class="mut">Consultando…</p></div></section>' : ''}
+    <section data-sec="ia"><h3>Leitura por IA</h3>${aiBox()}${saved}</section>
+    <section data-sec="conta"><h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div></section>
+    </div></div></div>`;
+  showSection(editSec);
+  if (cadKind() === 'cnpj') lookupCnpj($('#cad'));
   if ($('#sf')) { sfFor = ''; sfDraw(); loadSf(); } // saldo atualizado a cada visita
 }
 
 let newPhoto = null; // foto escolhida e ainda não salva
-function pickPhoto(url) { newPhoto = url; $('#myphoto').innerHTML = avatar(url); say('Toque em Salvar para usar esta foto.'); }
+function pickPhoto(url) { newPhoto = url; $('#myphoto').innerHTML = avatar(url); if ($('#edit')) autoSave('pf'); }
 document.addEventListener('change', async e => {
   if (e.target.id !== 'avatarfile' || !e.target.files[0]) return;
   try { // recorte quadrado de 256 px
@@ -916,7 +990,7 @@ document.addEventListener('change', async e => {
   } catch { say('Não consegui abrir essa imagem. Tente uma foto em JPG ou PNG.'); }
 });
 
-const USERHINT = '3 a 20 letras minúsculas, números, - ou _. Não dá para mudar depois.';
+const USERHINT = '3 a 20 letras minúsculas, números, - ou _. Depois, dá para mudar uma vez a cada 30 dias.';
 // valida enquanto digita; o que decide de verdade são as regras no Firebase
 const userProblem = v => !v ? '' : !NAME.test(v) ? 'Use de 3 a 20 letras minúsculas, números, - ou _, começando e terminando com letra ou número.' : RESERVED.includes(v) || byId.has(v) ? 'Esse nome é reservado. Escolha outro.' : '';
 console.assert(!userProblem('') && userProblem('a') && userProblem('com espaço') && userProblem('admin'), 'userProblem');
@@ -939,36 +1013,68 @@ document.addEventListener('input', e => {
     try {
       const d = await fs.collection('usernames').doc(v).get();
       if (input.value.trim() !== v || !input.isConnected) return;
-      d.exists && d.data().uid !== user.uid ? show('Esse nome já está em uso.', 'bad') : show(`“${v}” está disponível. Não dá para mudar depois.`, 'good');
+      d.exists && d.data().uid !== user.uid ? show('Esse nome já está em uso.', 'bad') : show(`“${v}” está disponível.`, 'good');
     } catch (err) { console.error(err); if (input.value.trim() === v) show('Não consegui verificar agora. Confiro ao criar o perfil.'); }
   }, 350);
 });
 async function saveProfile(f, newCity) {
-  const isNew = !profile?.username, username = isNew ? f.elements.username.value.trim().toLowerCase() : profile.username;
-  if (isNew && (!NAME.test(username) || RESERVED.includes(username) || byId.has(username))) return say('Use de 3 a 20 caracteres: letras minúsculas, números, - ou _.');
-  const city = f.elements.city;
-  if (city?.value.trim() && !city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
-  const next = { username, name: f.elements.name.value.trim(), city: newCity ?? city.value.trim(), bio: f.bio.value.trim(), photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
+  const isNew = !profile?.username, typed = f.elements.username.value.trim().toLowerCase();
+  const username = isNew ? typed : typed || profile.username, renamed = !isNew && username !== profile.username;
+  const fail = msg => { note(msg, true); return false; };
+  const problem = (isNew || renamed) && (userProblem(username) || (username ? '' : 'Escolha um nome de usuário.'));
+  if (problem) return fail(problem);
+  const city = f.elements.city, name = f.elements.name.value.trim();
+  if (!name) return fail('Escreva o nome que vai aparecer no perfil.');
+  if (city?.value.trim() && !city.dataset.ok) return fail('Escolha a cidade na lista de sugestões.');
+  const next = { username, name, city: newCity ?? city.value.trim(), bio: f.elements.bio.value.trim(), photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
   next.shelf = shelf();
+  if (renamed) next.usernameAt = firebase.firestore.FieldValue.serverTimestamp();
+  else if (profile?.usernameAt) next.usernameAt = profile.usernameAt;
   const ref = fs.collection('usernames').doc(username);
-  const button = f.querySelector('.pri'); button.disabled = true;
   try {
     const b = fs.batch();
-    if (isNew) {
+    if (isNew || renamed) {
       const taken = await ref.get();
-      if (taken.exists && taken.data().uid !== user.uid) { button.disabled = false; return say('Esse nome já está em uso. Escolha outro.'); }
+      if (taken.exists && taken.data().uid !== user.uid) return fail('Esse nome já está em uso. Escolha outro.');
       if (!taken.exists) b.set(ref, { uid: user.uid });
+      if (renamed) b.delete(fs.collection('usernames').doc(profile.username));
     }
     b.set(fs.collection('profiles').doc(user.uid), next);
     const sent = b.commit();
     // nome novo só vale quando o servidor confirma; o resto fica na fila se faltar internet
-    isNew ? await sent : sent.catch(failed);
-  } catch (e) { console.error(e); button.disabled = false; return say('Não consegui salvar. O nome pode já estar em uso, ou faltou internet.'); }
-  profile = next; showMe(); button.disabled = false;
-  if (!isNew) { go(username); say('Perfil salvo.'); }
+    isNew || renamed ? await sent : sent.catch(failed);
+  } catch (e) { console.error(e); return fail('Não consegui salvar. O nome pode já estar em uso, ou faltou internet.'); }
+  if (renamed) { const at = Date.now(); next.usernameAt = { toMillis: () => at }; }
+  profile = next; showMe();
   return true;
 }
-
+// salvamento automático da tela de edição, um de cada vez
+let saving = Promise.resolve();
+const autoSave = id => saving = saving.then(() => id === 'pf' ? savePf() : saveCadForm()).catch(failed);
+async function savePf() {
+  const f = $('#edit #pf'); if (!f) return;
+  const input = f.elements.username, typed = input.value.trim().toLowerCase();
+  let renaming = typed && typed !== profile.username && !input.disabled;
+  if (renaming && userProblem(typed)) return note(userProblem(typed), true);
+  if (renaming && !confirm(`Mudar para @${typed}? Só dá para mudar de novo daqui a 30 dias, e o endereço antigo do seu perfil deixa de funcionar.`)) renaming = false;
+  if (!renaming) { input.value = profile.username; $('#userhint').textContent = renameHint(); $('#userhint').className = ''; }
+  note('Salvando…');
+  if (!await saveProfile(f)) return;
+  if (renaming) { input.disabled = true; $('#userhint').textContent = renameHint(); $('#userhint').className = ''; }
+  note('Salvo.');
+}
+document.addEventListener('change', e => {
+  if (!e.target.closest('#edit')) return;
+  if (e.target.closest('#ai')) {
+    try { localStorage.setItem('key', $('#key').value.trim()); localStorage.setItem('model', $('#model').value.trim()); note('Salvo neste aparelho.'); }
+    catch { note('O navegador não deixou salvar a chave.', true); }
+    return;
+  }
+  const form = e.target.form?.id;
+  // o CEP espera o endereço chegar; a cidade do perfil, a escolha na lista
+  if (form === 'pf' && e.target.id !== 'avatarfile' && !(e.target.name === 'city' && e.target.value.trim())) autoSave('pf');
+  if (form === 'cad' && e.target.name !== 'cep') autoSave('cad');
+});
 async function teamList() {
   try {
     const l = (await fs.collection('roles').get()).docs;
@@ -988,12 +1094,12 @@ async function erase() {
   if (window.FRETE_URL) await frete('disconnect', {}); // o token sai junto com a conta
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
-  refs.push(fs.collection('contacts').doc(user.uid), mine().collection('private').doc('cadastro'), ...orders.map(o => orderDoc(o.id)));
+  refs.push(fs.collection('contacts').doc(user.uid), ...orders.map(o => orderDoc(o.id)));
   (await listings().where('seller', '==', user.uid).get()).docs.forEach(d => { for (let i = 0; i < MAXPICS; i++) refs.push(photosOf(d.id).doc(String(i))); });
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   // perfil e nome saem juntos, senão as regras recusam
-  const last = fs.batch(); last.delete(fs.collection('profiles').doc(user.uid));
+  const last = fs.batch(); last.delete(fs.collection('profiles').doc(user.uid)); last.delete(mine().collection('private').doc('cadastro'));
   if (profile?.username) last.delete(fs.collection('usernames').doc(profile.username));
   await last.commit();
   if (cad?.doc) await fs.collection('documentos').doc(cad.doc).delete().catch(e => console.error(e)); // libera o CPF/CNPJ
@@ -1006,6 +1112,8 @@ document.addEventListener('click', async e => {
   const { s, id, u, k, i } = t.dataset;
   if (s === 'login') firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(err => { console.error(err); say('Não foi possível entrar. Permita a janela do Google e tente de novo.'); });
   else if (s === 'gphoto') pickPhoto(user.photoURL || '');
+  else if (s === 'sec') showSection(id);
+  else if (s === 'gosf') { editSec = 'sf'; go('editar-perfil'); }
   else if (s === 'logout') firebase.auth().signOut();
   else if (s === 'sell') sellForm(handle, +i);
   else if (s === 'ad') openAd(id);
@@ -1035,7 +1143,7 @@ document.addEventListener('click', async e => {
     ['sale', 'shelf'].forEach(x => $('#' + x).hidden = x !== id);
     page = 1; drawProfile();
   }
-  else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#ufflag').innerHTML = flag(t.dataset.v); f.querySelector('#towns').innerHTML = ''; }
+  else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#ufflag').innerHTML = flag(t.dataset.v); f.querySelector('#towns').innerHTML = ''; if ($('#edit')) autoSave('pf'); }
   else if (s === 'wstep') showStep(+t.dataset.i);
   else if (s === 'adstep') adStep(+t.dataset.i);
   else if (s === 'adclose') { picks = []; $('#sell').innerHTML = ''; }
@@ -1066,7 +1174,7 @@ document.addEventListener('submit', async e => {
     fs.collection('roles').doc(email).set({ role: level }).then(() => { f.reset(); teamList(); say('Função salva. Vale quando a pessoa abrir o site de novo.'); }, failed);
     return;
   }
-  if (f.id === 'pf') return $('#wiz') ? firstStep(f) : saveProfile(f);
+  if (f.id === 'pf') return $('#wiz') ? firstStep(f) : autoSave('pf');
   if (f.id === 'adform' && +f.dataset.at < 3) return adStep(+f.dataset.at + 1);
   const price = money(f.price.value), bad = !price || price >= 1000000;
   if (bad && f.id === 'adform') return f.querySelector('fieldset:not([hidden]) .werr').textContent = 'Digite um preço maior que zero.';
