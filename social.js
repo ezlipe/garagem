@@ -283,7 +283,7 @@ function ordersView() {
   const list = (title, mine_, none) => { const l = orders.filter(o => o[mine_] === user.uid).sort((a, b) => b.at - a.at); return `<h3>${title}</h3>${l.length ? l.map(orderCard).join('') : `<p class="mut">${none}</p>`}`; };
   orders.forEach(track);
   if (orders.some(o => o.seller === user.uid && o.status === 'aceito')) loadSf();
-  $('#view').innerHTML = `<div class="narrow"><h2>Pedidos</h2>${list('Vendas', 'seller', 'Ninguém pediu seus anúncios ainda.')}${list('Compras', 'buyer', 'Você ainda não comprou.')}</div>`;
+  $('#view').innerHTML = `<div><h2>Pedidos</h2>${list('Vendas', 'seller', 'Ninguém pediu seus anúncios ainda.')}${list('Compras', 'buyer', 'Você ainda não comprou.')}</div>`;
 }
 function watchOrders(uid) {
   const got = {};
@@ -713,7 +713,7 @@ function wizard() {
   const isNew = !profile?.username, p = { name: user.displayName || '' };
   newPhoto = null;
   const actions = (back, next) => `<p class="werr" role="alert"></p><div class="wnav">${back ? `<button type="button" data-s="wstep" data-i="${back}">Voltar</button>` : ''}<button class="pri">${next}</button></div>`;
-  $('#view').innerHTML = `<div id="wiz" class="narrow" data-uid="${esc(user.uid)}"><h2>${isNew ? 'Crie sua conta' : 'Complete seu cadastro'}</h2>
+  $('#view').innerHTML = `<div id="wiz" data-uid="${esc(user.uid)}"><h2>${isNew ? 'Crie sua conta' : 'Complete seu cadastro'}</h2>
     <ol class="steps">${STEPS.slice(isNew ? 0 : 1).map(t => `<li>${t}</li>`).join('')}</ol>
     ${isNew ? `<form id="pf" class="stack">
       <div class="row photorow"><span id="myphoto">${avatar(user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
