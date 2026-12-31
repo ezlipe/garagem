@@ -230,9 +230,9 @@ function loadSf() {
 function sfDraw() {
   if (tab === 'orders' && !document.activeElement?.matches('input')) return ordersView();
   const el = $('#sf'); if (!el || !sf) return;
-  el.innerHTML = `<h3>SuperFrete</h3>` + (sf.connected
-    ? `<p>Conectada${sf.name ? ` como <b>${esc(sf.name)}</b>` : ''}. Saldo: <b>${brl(sf.balance)}</b>. As etiquetas são pagas por essa carteira.</p><div class="row"><button data-s="sfoff">Desconectar</button></div>`
-    : `<p class="mut">É obrigatória para anunciar: as etiquetas das suas vendas são pagas pela sua carteira. Na SuperFrete, abra <a href="${esc(sf.panel)}" target="_blank" rel="noopener">Integrações</a>, busque por “api”, toque em Integrar, crie o token e cole aqui.</p><p class="mut">O token dá acesso à sua conta, inclusive ao saldo. A G164 o guarda no servidor para cotar, gerar e rastrear seus envios. Você pode desconectar quando quiser.</p><form id="sfform" class="stack"><label>Token da SuperFrete<input name="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="pri">Conectar</button></form>`);
+  el.innerHTML = split('SuperFrete', 'As etiquetas das suas vendas são pagas pela sua carteira.', sf.connected
+    ? `<p>Conectada${sf.name ? ` como <b>${esc(sf.name)}</b>` : ''}. Saldo: <b>${brl(sf.balance)}</b>. </p><div class="row"><button data-s="sfoff">Desconectar</button></div>`
+    : `<p class="mut">É obrigatória para anunciar. Na SuperFrete, abra <a href="${esc(sf.panel)}" target="_blank" rel="noopener">Integrações</a>, busque por “api”, toque em Integrar, crie o token e cole aqui.</p><p class="mut">O token dá acesso à sua conta, inclusive ao saldo. A G164 o guarda no servidor para cotar, gerar e rastrear seus envios. Você pode desconectar quando quiser.</p><form id="sfform" class="stack"><label>Token da SuperFrete<input name="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="pri">Conectar</button></form>`);
 }
 document.addEventListener('submit', async e => {
   const f = e.target; if (f.id !== 'sfform') return;
@@ -696,18 +696,12 @@ const addressFields = () => `${cadField('CEP', 'cep', 'required inputmode="numer
     ${cadField('Rua', 'street', 'required maxlength="100" autocomplete="address-line1"')}
     <div class="phone">${cadField('Número', 'number', 'required maxlength="10"')}${cadField('Complemento', 'complement', 'maxlength="60" autocomplete="address-line2"')}</div>
     ${cadField('Bairro', 'district', 'required maxlength="60"')}
-    ${cadField('Cidade', 'city', 'required maxlength="60" autocomplete="address-level2"')}
-    ${cadField('UF', 'uf', 'required maxlength="2" autocapitalize="characters" autocomplete="address-level1"')}
+    <div class="cityuf">${cadField('Cidade', 'city', 'required maxlength="60" autocomplete="address-level2"')}${cadField('UF', 'uf', 'required maxlength="2" autocapitalize="characters" autocomplete="address-level1"')}</div>
     <label class="check"><input type="checkbox" name="ok" required ${cad?.ok ? 'checked' : ''}>Autorizo o uso destes dados nas minhas compras e vendas na G164.</label>`;
-function cadForm() {
-  return `<h3>Dados para comprar e vender</h3><p class="mut">Privados: só você vê. Ao fazer um pedido, o vendedor recebe seu nome, CPF/CNPJ e endereço.</p><form id="cad" class="stack">
-    ${personalFields()}
-    ${addressFields()}
-    <button class="pri">Salvar dados</button></form>`;
-}
-
 /* ---------- assistente de cadastro: perfil, seus dados, endereço; só grava no último passo ---------- */
 const STEPS = ['Perfil', 'Seus dados', 'Endereço'];
+// título e explicação de um lado, campos do outro (empilha em tela estreita)
+const split = (title, hint, body) => `<div class="fhead"><h3>${title}</h3>${hint ? `<p class="mut">${hint}</p>` : ''}</div><div class="fields">${body}</div>`;
 function wizard() {
   if ($('#wiz')?.dataset.uid === user.uid) return; // redesenhar apagaria o que foi digitado
   const isNew = !profile?.username, p = { name: user.displayName || '' };
@@ -715,15 +709,15 @@ function wizard() {
   const actions = (back, next) => `<p class="werr" role="alert"></p><div class="wnav">${back ? `<button type="button" data-s="wstep" data-i="${back}">Voltar</button>` : ''}<button class="pri">${next}</button></div>`;
   $('#view').innerHTML = `<div id="wiz" data-uid="${esc(user.uid)}"><h2>${isNew ? 'Crie sua conta' : 'Complete seu cadastro'}</h2>
     <ol class="steps">${STEPS.slice(isNew ? 0 : 1).map(t => `<li>${t}</li>`).join('')}</ol>
-    ${isNew ? `<form id="pf" class="stack">
+    ${isNew ? `<form id="pf" class="stack split">${split('Seu perfil', 'É assim que as outras pessoas te veem.', `
       <div class="row photorow"><span id="myphoto">${avatar(user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
       <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="userhint"></span><small id="userhint" aria-live="polite">${USERHINT}</small></label>
       <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
       <label>Sobre você (opcional)<textarea name="bio" maxlength="300"></textarea></label>
-      ${actions(0, 'Continuar')}</form>` : ''}
+      ${actions(0, 'Continuar')}`)}</form>` : ''}
     <form id="cad" class="stack">
-      <fieldset class="stack" data-step="2"><p class="mut">Privados: só você vê. O vendedor recebe seu nome e CPF/CNPJ quando você faz um pedido.</p>${personalFields()}${actions(isNew ? 1 : 0, 'Continuar')}</fieldset>
-      <fieldset class="stack" data-step="3"><p class="mut">Usado nas entregas e etiquetas. Só a cidade e o estado aparecem no seu perfil público.</p>${addressFields()}${actions(2, isNew ? 'Criar conta' : 'Salvar cadastro')}</fieldset>
+      <fieldset class="stack split" data-step="2">${split('Seus dados', 'Privados: só você vê. O vendedor recebe seu nome e CPF/CNPJ quando você faz um pedido.', personalFields() + actions(isNew ? 1 : 0, 'Continuar'))}</fieldset>
+      <fieldset class="stack split" data-step="3">${split('Endereço de entrega', 'Usado nas entregas e etiquetas. Só a cidade e o estado aparecem no seu perfil público.', addressFields() + actions(2, isNew ? 'Criar conta' : 'Salvar cadastro'))}</fieldset>
     </form>
     <div class="row wfoot"><button data-s="logout">${icon('out')}Sair</button>${isNew ? '' : `<button data-s="erase">${icon('trash')}Excluir minha conta</button>`}</div></div>`;
   showStep(isNew ? 1 : 2);
@@ -740,11 +734,11 @@ function showStep(n) {
 }
 // no assistente o erro fica junto do botão e o foco vai para o campo
 function cadError(f, name, msg) {
-  const el = f.elements[name], box = $('#wiz') && f.querySelector('fieldset:not([hidden]) .werr, :scope > .werr');
+  const el = f.elements[name], box = $('#wiz') && f.querySelector('fieldset:not([hidden]) .werr, :scope > .fields > .werr');
   box ? box.textContent = msg : say(msg);
   el?.focus();
 }
-document.addEventListener('input', e => { const x = e.target.closest('#wiz form')?.querySelector('fieldset:not([hidden]) .werr, :scope > .werr'); if (x) x.textContent = ''; });
+document.addEventListener('input', e => { const x = e.target.closest('#wiz form')?.querySelector('fieldset:not([hidden]) .werr, :scope > .fields > .werr'); if (x) x.textContent = ''; });
 // documentos/{número} diz de quem é cada CPF/CNPJ: as regras só deixam ler o próprio ou um que não existe
 const docRef = doc => fs.collection('documentos').doc(doc);
 async function docTaken(doc) {
@@ -916,9 +910,12 @@ function adminView() {
   const view = $('#view');
   if (fs && !authReady) { view.innerHTML = '<p role="status">Carregando…</p>'; return; }
   if (!can.moderate()) { view.innerHTML = empty('Área restrita', 'Só moderadores e o administrador entram aqui.', '<a class="btn pri" data-link href="catalogo">Ver catálogo</a>'); return; }
-  view.innerHTML = `<h2>Administração</h2><h3>Catálogo</h3><p class="mut">Versão ${esc(version)}. O site atualiza sozinho toda semana. O botão busca neste aparelho a versão mais recente já publicada.</p><div class="row"><button data-act="update">Atualizar catálogo</button></div>
-    ${role === 'admin' ? '<h3>Slides da página inicial</h3><p class="mut">Até 5 imagens deitadas, de preferência 1600 × 600. Aparecem para todos.</p><div id="slides"><p class="mut">Carregando…</p></div>' : ''}<h3>Denúncias</h3><div id="reports"></div>${role === 'admin' ? `<h3>Equipe</h3><p class="mut">Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.</p>
-    <form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>` : ''}`;
+  const box = (...a) => `<section class="split">${split(...a)}</section>`;
+  view.innerHTML = `<div class="admin"><h2>Administração</h2>
+    ${box('Catálogo', `Versão ${esc(version)}. O site atualiza sozinho toda semana. O botão busca neste aparelho a versão mais recente já publicada.`, '<div class="row"><button data-act="update">Atualizar catálogo</button></div>')}
+    ${role === 'admin' ? box('Slides da página inicial', 'Até 5 imagens deitadas, de preferência 1600 × 600. Aparecem para todos.', '<div id="slides"><p class="mut">Carregando…</p></div>') : ''}
+    ${box('Denúncias', '', '<div id="reports"></div>')}
+    ${role === 'admin' ? box('Equipe', 'Colaborador usa foto própria. Moderador também remove anúncios e vê as denúncias.', '<form id="roleform" class="stack"><label>E-mail do Google da pessoa<input name="email" type="email" required></label><label>Nível<select name="level"><option value="colaborador">Colaborador</option><option value="moderador">Moderador</option></select></label><button class="pri">Dar função</button></form><div id="team"></div>') : ''}</div>`;
   if (role === 'admin') { slideAdmin(); teamList(); }
   reportList();
 }
@@ -970,20 +967,20 @@ function editView() {
   view.innerHTML = `<div id="edit" data-uid="${esc(user.uid)}"><div class="edithead"><h2>Editar perfil</h2><p class="mut">As alterações são salvas sozinhas quando você sai do campo.</p></div>
     <div class="editgrid"><div class="sidenav" role="navigation" aria-label="Seções do perfil">${secs.map(([id, t, ic]) => `<button data-s="sec" data-id="${id}">${icon(ic)}<span>${t}</span>${icon('next')}</button>`).join('')}</div><div class="panel">
     <button class="backrow" data-s="secback">${icon('back')}Editar perfil</button>
-    <section data-sec="perfil"><h3>Perfil</h3>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}<form id="pf" class="stack">
+    <section class="split" data-sec="perfil">${split('Perfil', `Sua coleção aparece no perfil para todos, sem os valores pagos.${role ? `<br>Nível: ${ROLES[role]}.` : ''}`, `<form id="pf" class="stack">
       <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
       <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" aria-describedby="userhint" ${nextRename() ? 'disabled' : ''}></span><small id="userhint" aria-live="polite">${renameHint()}</small></label>
       <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
       <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label>
       <label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
       <label>Estado<span class="uf"><span id="ufflag">${flag(town)}</span><input name="uf" disabled value="${esc(town.slice(-2))}"></span></label>
-      <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>${saved}</form></section>
+      ${saved}</form>`)}</section>
     <form id="cad" class="stack">
-      <section class="stack" data-sec="dados"><h3>Dados cadastrais</h3><p class="mut">Privados: só você vê. O vendedor recebe seu nome e CPF/CNPJ quando você faz um pedido.</p>${personalFields()}${saved}</section>
-      <section class="stack" data-sec="endereco"><h3>Endereço de entrega</h3><p class="mut">Usado nas entregas e etiquetas. O vendedor recebe quando você faz um pedido.</p>${addressFields()}${saved}</section></form>
-    ${window.FRETE_URL ? '<section data-sec="sf"><div id="sf"><h3>SuperFrete</h3><p class="mut">Consultando…</p></div></section>' : ''}
-    <section data-sec="ia"><h3>Leitura por IA</h3>${aiBox()}${saved}</section>
-    <section data-sec="conta"><h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div></section>
+      <section class="split" data-sec="dados">${split('Dados cadastrais', 'Privados: só você vê. O vendedor recebe seu nome e CPF/CNPJ quando você faz um pedido.', personalFields() + saved)}</section>
+      <section class="split" data-sec="endereco">${split('Endereço de entrega', 'Usado nas entregas e etiquetas. O vendedor recebe quando você faz um pedido.', addressFields() + saved)}</section></form>
+    ${window.FRETE_URL ? `<section data-sec="sf"><div id="sf" class="split">${split('SuperFrete', '', '<p class="mut">Consultando…</p>')}</div></section>` : ''}
+    <section class="split" data-sec="ia">${split('Leitura por IA', 'Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica só neste aparelho e a foto é enviada ao Google.', aiBox() + saved)}</section>
+    <section class="split" data-sec="conta">${split('Conta', '', `<div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`)}</section>
     </div></div></div>`;
   showSection(editSec);
   if (cadKind() === 'cnpj') lookupCnpj($('#cad'));

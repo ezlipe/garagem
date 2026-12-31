@@ -106,10 +106,17 @@ nav a[aria-current=page]{color:var(--brand)}
 .sidenav{display:flex;flex-direction:column;gap:2px}.sidenav button{border:0;background:none;width:100%;justify-content:flex-start;text-align:left;gap:12px;font-weight:500;min-height:52px;padding:10px 8px}.sidenav button span{flex:1}.sidenav .ic{width:20px;height:20px;color:var(--mut)}@media(hover:hover){.sidenav button:hover{background:var(--well)}}.backrow{border:0;background:none;padding:0 8px 0 0;margin-bottom:12px;justify-content:flex-start;color:var(--mut)}
 @media(max-width:759px){#edit:not(.open) .panel,#edit.open .sidenav,#edit.open .edithead{display:none}}
 @media(min-width:760px){.editgrid{grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}.sidenav{position:sticky;top:96px}.sidenav button{min-height:40px;padding:6px 10px}.sidenav .ic:last-child,.backrow{display:none}.sidenav button[aria-current]{background:var(--well);font-weight:700}.sidenav button[aria-current] .ic{color:var(--brand)}}
-#edit section h3{margin:0 0 10px;padding-top:0;border-top:0}#edit section.stack h3{margin:0}#cad.off,#edit section[hidden]{display:none}.saved{margin:0;min-height:1.4em;color:var(--ok);font-size:.9rem}.saved.bad{color:var(--bad)}.fine{font-weight:400;font-size:.8rem;color:var(--mut)}.stack input[readonly]{color:var(--mut);background:var(--well)}
+#cad.off,#edit section[hidden]{display:none}.saved{margin:0;min-height:1.4em;color:var(--ok);font-size:.9rem}.saved.bad{color:var(--bad)}.fine{font-weight:400;font-size:.8rem;color:var(--mut)}.stack input[readonly]{color:var(--mut);background:var(--well)}
 .wnav{display:flex;gap:8px}.wnav .pri{flex:1}.werr{margin:0;color:var(--bad);font-size:.9rem}.werr:empty{display:none}.wfoot{margin-top:28px}
 .handle{display:flex;align-items:center;gap:6px}.handle span{color:var(--mut);font-weight:400;white-space:nowrap}
 .phone{display:grid;grid-template-columns:5em 1fr;gap:8px}
+/* formulários: título à esquerda, campos à direita com largura de leitura; no máximo dois campos por linha */
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;align-items:start;border:0;padding:0;margin:0;min-width:0}
+.fhead h3{margin:0;padding:0;border:0}.fhead p{margin:6px 0 0;max-width:60ch}.fields{display:grid;gap:14px;max-width:560px;min-width:0;align-content:start}.fields>*{min-width:0}.fields .row,.fields p{margin:0}
+.cityuf{display:grid;grid-template-columns:minmax(0,1fr) 5.500em;gap:8px}.phone:has([name=ddd]){max-width:360px}
+.stack input[name=cep],.stack input[name=birth]{max-width:220px}.stack input[name=doc],.fields .seg{max-width:320px}#code{max-width:560px}
+.admin .split+.split{border-top:1px solid var(--line);padding-top:24px;margin-top:24px}
+@media(min-width:1100px){.split{grid-template-columns:260px minmax(0,560px);gap:48px}}
 .uf{display:grid;grid-template-columns:auto 6em;gap:8px;align-items:center;justify-content:start}
 .flag{width:21px;height:15px;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px var(--line);vertical-align:-2px;margin-right:6px}
 .hero{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"av who" "bio bio" "act act";align-items:center;column-gap:16px;padding:16px 0 4px}
@@ -440,8 +447,7 @@ function listView(){
   dataTools());
   results()}
 
-const aiBox=()=>`<form id="ai" class="stack"><p class="mut">Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica só neste aparelho e a foto é enviada ao Google.</p>
-  <label>Chave da API<input id="key" type="password" autocomplete="off" value="${esc(pref('key'))}"></label><label>Modelo<input id="model" value="${esc(pref('model')||'gemini-flash-latest')}"></label></form>`;
+const aiBox=()=>`<form id="ai" class="stack"><label>Chave da API<input id="key" type="password" autocomplete="off" value="${esc(pref('key'))}"></label><label>Modelo<input id="model" value="${esc(pref('model')||'gemini-flash-latest')}"></label></form>`;
 
 function scanView(){$('#view').innerHTML=`<div><h2>Escanear</h2>${anon()?'':`<div class="row"><button data-mode="0" aria-pressed="${!store}">Adicionar</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button></div>`}
   <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo.${anon()?'':' Miniatura solta é reconhecida melhor com a leitura por IA, que você ativa em <a data-link href="editar-perfil">Editar perfil</a>.'}</p>
