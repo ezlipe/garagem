@@ -60,11 +60,12 @@ test('anúncio só no próprio nome e com dados válidos', async () => {
   await no(setDoc(doc(as('ana'), 'listings/n5'), ad({ extra: true })));
 });
 
-test('telefone: só com login, um por vez', async () => {
-  await ok(getDoc(doc(as('bia'), 'contacts/ana')));
-  await no(getDoc(doc(anon(), 'contacts/ana')));
+test('celular antigo: só o dono lê e apaga', async () => {
+  await ok(getDoc(doc(as('ana'), 'contacts/ana')));
+  for (const db of [as('bia'), anon()]) await no(getDoc(doc(db, 'contacts/ana')));
   await no(getDocs(collection(as('bia'), 'contacts')));
-  await no(setDoc(doc(as('bia'), 'contacts/ana'), { whatsapp: '5551888888888' }));
+  await no(setDoc(doc(as('ana'), 'contacts/ana'), { whatsapp: '5551888888888' }));
+  await ok(deleteDoc(doc(as('ana'), 'contacts/ana')));
 });
 
 test('perfil: leitura pública, escrita só do dono', async () => {
@@ -161,4 +162,47 @@ test('foto de perfil e estado do anúncio', async () => {
   await no(setDoc(doc(as('ana'), 'profiles/ana'), { name: 'a', photo: 'javascript:alert(1)' }));
   await ok(setDoc(doc(as('ana'), 'listings/c1'), ad({ cond: 'Loose com detalhes' })));
   await no(setDoc(doc(as('ana'), 'listings/c2'), ad({ cond: 'qualquer' })));
+});
+
+test('CPF/CNPJ: um por conta, e ninguém lê o dos outros', async () => {
+  const cad = uid => doc(as(uid), `users/${uid}/private/cadastro`);
+  const save = (uid, n, old) => { const db = as(uid), b = writeBatch(db); if (old) b.delete(doc(db, 'documentos/' + old)); b.set(doc(db, `users/${uid}/private/cadastro`), { doc: n }); b.set(doc(db, 'documentos/' + n), { uid }); return b.commit(); };
+  await no(setDoc(cad('ana'), { doc: '111' }));
+  await no(setDoc(doc(as('ana'), 'documentos/111'), { uid: 'ana' }));
+  await ok(save('ana', '111'));
+  await ok(setDoc(cad('ana'), { doc: '111', name: 'Ana' }));
+  await ok(getDoc(doc(as('ana'), 'documentos/111')));
+  await ok(getDoc(doc(as('bia'), 'documentos/222')));
+  await no(getDoc(doc(as('bia'), 'documentos/111')));
+  await no(getDoc(doc(anon(), 'documentos/222')));
+  await no(getDoc(cad('bia') && doc(as('bia'), 'users/ana/private/cadastro')));
+  await no(save('bia', '111'));
+  await no(deleteDoc(doc(as('bia'), 'documentos/111')));
+  await no(save('ana', '333')); // o antigo tem de sair junto
+  await ok(save('ana', '333', '111'));
+  await ok(save('bia', '111'));
+  const db = as('ana'), b = writeBatch(db); b.delete(doc(db, 'users/ana/private/cadastro')); await ok(b.commit());
+  await ok(deleteDoc(doc(as('ana'), 'documentos/333')));
+  // cadastro de antes do registro: no login o documento é registrado
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'users/eva/private/cadastro'), { doc: '444' }));
+  await ok(setDoc(doc(as('eva'), 'documentos/444'), { uid: 'eva' }));
+});
+
+test('pedido: só as duas partes, cada passo por quem pode', async () => {
+  const to = { name: 'B', street: 'R', number: '1', complement: '', district: 'C', city: 'POA', uf: 'RS', cep: '90000000' };
+  const order = { buyer: 'bia', seller: 'ana', key: 'HYY35-1', name: 'Carro', price: 35, cond: 'Solto', way: 'pac', ship: 20, status: 'novo', at: 1, doc: '111', address: 'x', to, group: 'g' };
+  const place = (extra = {}) => { const db = as('bia'), b = writeBatch(db); b.set(doc(db, 'orders/a1'), { ...order, ...extra }); b.update(doc(db, 'listings/a1'), { reserved: true }); return b.commit(); };
+  const set = (uid, patch) => updateDoc(doc(as(uid), 'orders/a1'), patch);
+  await no(place({ price: 1 }));
+  await ok(place());
+  await ok(getDoc(doc(as('ana'), 'orders/a1')));
+  await no(getDoc(doc(as('eva'), 'orders/a1')));
+  await no(set('bia', { status: 'aceito' }));
+  await ok(set('ana', { status: 'aceito' }));
+  await no(set('bia', { label: 'L1' }));
+  await ok(set('ana', { label: 'L1' }));
+  await no(set('ana', { label: 'L2' }));
+  await ok(set('ana', { status: 'enviado', tracking: 'BR1' }));
+  await no(set('ana', { status: 'recebido' }));
+  await ok(set('bia', { status: 'recebido' }));
 });
