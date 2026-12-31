@@ -232,7 +232,7 @@ function sfDraw() {
   const el = $('#sf'); if (!el || !sf) return;
   el.innerHTML = `<h3>SuperFrete</h3>` + (sf.connected
     ? `<p>Conectada${sf.name ? ` como <b>${esc(sf.name)}</b>` : ''}. Saldo: <b>${brl(sf.balance)}</b>. As etiquetas são pagas por essa carteira.</p><div class="row"><button data-s="sfoff">Desconectar</button></div>`
-    : `<p class="mut">Conecte sua conta para gerar etiquetas, pagas pela sua carteira. Na SuperFrete, abra <a href="${esc(sf.panel)}" target="_blank" rel="noopener">Integrações</a>, escolha Nova integração, API, Gerar token e cole aqui.</p><p class="mut">O token dá acesso à sua conta, inclusive ao saldo. A G164 o guarda no servidor para cotar, gerar e rastrear seus envios. Você pode desconectar quando quiser.</p><form id="sfform" class="stack"><label>Token da SuperFrete<input name="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="pri">Conectar</button></form>`);
+    : `<p class="mut">Conecte sua conta para gerar etiquetas, pagas pela sua carteira. Na SuperFrete, abra <a href="${esc(sf.panel)}" target="_blank" rel="noopener">Integrações</a>, busque por “api”, toque em Integrar, crie o token e cole aqui.</p><p class="mut">O token dá acesso à sua conta, inclusive ao saldo. A G164 o guarda no servidor para cotar, gerar e rastrear seus envios. Você pode desconectar quando quiser.</p><form id="sfform" class="stack"><label>Token da SuperFrete<input name="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="pri">Conectar</button></form>`);
 }
 document.addEventListener('submit', async e => {
   const f = e.target; if (f.id !== 'sfform') return;
@@ -752,7 +752,7 @@ function editView() {
   const p = profile || { name: user.displayName || '' };
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
   newPhoto = null;
-  view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}<form id="pf" class="stack">
+  view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}${p.username ? '' : '<p class="mut">Passo 1 de 2: seu perfil público. Em seguida, seus dados para comprar e vender.</p>'}<form id="pf" class="stack">
     <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">Usar foto do Google</button></div>
     <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" ${p.username ? 'disabled' : ''}></span></label>
     <p class="mut">${p.username ? 'O nome de usuário não pode ser mudado.' : '3 a 20 letras minúsculas, números, - ou _. Não dá para mudar depois.'}</p>
@@ -798,7 +798,9 @@ async function saveProfile(f) {
     // nome novo só vale quando o servidor confirma; o resto fica na fila se faltar internet
     isNew ? await sent : sent.catch(failed);
   } catch (e) { console.error(e); button.disabled = false; return say('Não consegui salvar. O nome pode já estar em uso, ou faltou internet.'); }
-  profile = next; showMe(); go(username); say('Perfil salvo.');
+  profile = next; showMe();
+  if (isNew) { editView(); $('#cad').scrollIntoView(); return say('Perfil criado. Agora preencha seus dados para comprar e vender.'); }
+  go(username); say('Perfil salvo.');
 }
 
 async function teamList() {

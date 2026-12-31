@@ -144,7 +144,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}dt{color:var(--mut)}
 #msg{position:fixed;left:16px;right:16px;bottom:76px;max-width:420px;margin:auto;background:var(--fg);color:#fff;padding:10px 14px;border-radius:8px;z-index:20}
 #anonbar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:var(--well);border-bottom:1px solid var(--line);padding:10px 16px}#anonbar[hidden]{display:none}#anonbar p{margin:0;font-size:.9rem;flex:1 1 220px;max-width:640px}#anonbar button{flex:none}
 body.anon :is(.acts,.qty,[data-facet=own],[data-act=add],[data-act=wish]){display:none}body.anon .actions [data-act=share]{grid-column:1/-1}
-#ai input{flex:1 1 100%}
+#ai{padding-bottom:14px}#ai input{flex:1 1 100%}
 #hs{display:flex;order:3;flex:1 0 100%;margin-bottom:10px;background:var(--well);border-radius:12px}#hs input{flex:1;min-width:0;border:0;background:none}#hs button{border:0;background:none;width:48px;padding:0}
 header .wrap{flex-wrap:wrap;gap:0 12px}
 #slider{position:relative;margin:4px 0 28px}#track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:10px}#track>*{flex:0 0 100%;scroll-snap-align:start;min-width:0}#track a:focus-visible{outline-offset:-3px}#track img{display:block;width:100%;aspect-ratio:8/3;max-height:380px;object-fit:cover}
@@ -429,7 +429,7 @@ function listView(){
   dataTools());
   results()}
 
-const aiBox=()=>`<details><summary>Leitura por IA (opcional)</summary><p class="mut">Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica só neste aparelho e a foto é enviada ao Google.</p>
+const aiBox=()=>`<details class="aboutbox"><summary>Leitura por IA (opcional)</summary><p class="mut">Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica só neste aparelho e a foto é enviada ao Google.</p>
   <form id="ai" class="row"><input id="key" type="password" placeholder="Chave da API" aria-label="Chave da API" value="${esc(pref('key'))}"><input id="model" aria-label="Modelo" value="${esc(pref('model')||'gemini-flash-latest')}"><button>Salvar chave</button></form></details>`;
 
 function scanView(){$('#view').innerHTML=`<div class="narrow"><h2>Escanear</h2>${anon()?'':`<div class="row"><button data-mode="0" aria-pressed="${!store}">Adicionar</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button></div>`}
