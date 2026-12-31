@@ -8,4 +8,4 @@ window.FIREBASE_CONFIG = {
   appId: "1:676404574505:web:430e34061cf9740eba9f38"
 };
 // Endereço do servidor de frete (worker/frete.js). Vazio = frete simulado.
-window.FRETE_URL = '';
+window.FRETE_URL = 'https://g164-frete.felipe-farias97.workers.dev';
