@@ -754,8 +754,7 @@ function editView() {
   newPhoto = null;
   view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}${p.username ? '' : '<p class="mut">Passo 1 de 2: seu perfil público. Em seguida, seus dados para comprar e vender.</p>'}<form id="pf" class="stack">
     <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">Usar foto do Google</button></div>
-    <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" ${p.username ? 'disabled' : ''}></span></label>
-    <p class="mut">${p.username ? 'O nome de usuário não pode ser mudado.' : '3 a 20 letras minúsculas, números, - ou _. Não dá para mudar depois.'}</p>
+    <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" aria-describedby="userhint" ${p.username ? 'disabled' : ''}></span><small id="userhint" aria-live="polite">${p.username ? 'O nome de usuário não pode ser mudado.' : USERHINT}</small></label>
     <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
     <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label>
     <label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
@@ -778,6 +777,33 @@ document.addEventListener('change', async e => {
   } catch { say('Não consegui abrir essa imagem. Tente uma foto em JPG ou PNG.'); }
 });
 
+const USERHINT = '3 a 20 letras minúsculas, números, - ou _. Não dá para mudar depois.';
+// valida enquanto digita; o que decide de verdade são as regras no Firebase
+const userProblem = v => !v ? '' : !NAME.test(v) ? 'Use de 3 a 20 letras minúsculas, números, - ou _, começando e terminando com letra ou número.' : RESERVED.includes(v) || byId.has(v) ? 'Esse nome é reservado. Escolha outro.' : '';
+console.assert(!userProblem('') && userProblem('a') && userProblem('com espaço') && userProblem('admin'), 'userProblem');
+let userTimer;
+document.addEventListener('input', e => {
+  const input = e.target;
+  if (input.name !== 'username' || input.form?.id !== 'pf') return;
+  clearTimeout(userTimer);
+  const low = input.value.toLowerCase();
+  if (low !== input.value) { const at = input.selectionStart; input.value = low; input.setSelectionRange(at, at); }
+  const v = low.trim(), show = (text, state = '') => {
+    const hint = $('#userhint'); hint.textContent = text; hint.className = state;
+    input.setCustomValidity(state === 'bad' ? text : ''); input.setAttribute('aria-invalid', state === 'bad');
+  };
+  const problem = userProblem(v);
+  if (problem) return show(problem, 'bad');
+  if (!v) return show(USERHINT);
+  show('Verificando…');
+  userTimer = setTimeout(async () => {
+    try {
+      const d = await fs.collection('usernames').doc(v).get();
+      if (input.value.trim() !== v || !input.isConnected) return;
+      d.exists && d.data().uid !== user.uid ? show('Esse nome já está em uso.', 'bad') : show(`“${v}” está disponível. Não dá para mudar depois.`, 'good');
+    } catch (err) { console.error(err); if (input.value.trim() === v) show('Não consegui verificar agora. Confiro ao criar o perfil.'); }
+  }, 350);
+});
 async function saveProfile(f) {
   const isNew = !profile?.username, username = isNew ? f.username.value.trim().toLowerCase() : profile.username;
   if (isNew && (!NAME.test(username) || RESERVED.includes(username) || byId.has(username))) return say('Use de 3 a 20 caracteres: letras minúsculas, números, - ou _.');
