@@ -141,7 +141,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}dt{color:var(--mut)}
 #ofcond,#ofsort{flex:1 1 180px}
 .obtns button{padding-left:10px;padding-right:10px}
 .citem{flex-wrap:nowrap;align-items:flex-start}.citem>div{min-width:0}.citem .tag{margin:4px 8px 0 0}.citem .price{padding-top:4px}.citem>button{flex:none;width:44px;padding:0}.citem div button{padding-left:0}
-.row.photorow{display:grid;grid-template-columns:auto minmax(0,230px);justify-content:start;align-items:center;gap:8px 14px}#myphoto{grid-row:span 2;display:flex}#myphoto .av{width:80px;height:80px}
+.row.photorow{display:grid;grid-template-columns:auto minmax(0,210px) minmax(0,210px);justify-content:start;align-items:center;gap:8px}#myphoto{display:flex;align-items:center}.stack .photorow .btn,.photorow button{min-width:0;padding:8px;font-size:.9rem;line-height:1.25;text-align:center}@media(max-width:559px){.row.photorow{align-items:stretch}.stack .photorow .btn,.photorow button{flex-direction:column;justify-content:center;gap:4px}}#myphoto .av{width:80px;height:80px}
 #msg{position:fixed;left:16px;right:16px;bottom:76px;max-width:420px;margin:auto;background:var(--fg);color:#fff;padding:10px 14px;border-radius:8px;z-index:20}
 #anonbar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:var(--well);border-bottom:1px solid var(--line);padding:10px 16px}#anonbar[hidden]{display:none}#anonbar p{margin:0;font-size:.9rem;flex:1 1 220px;max-width:640px}#anonbar button{flex:none}
 body.anon :is(.acts,.qty,[data-facet=own],[data-act=add],[data-act=wish]){display:none}body.anon .actions [data-act=share]{grid-column:1/-1}
@@ -251,7 +251,7 @@ let cat=[],byId=new Map(),own=new Map(),sales=[],photos=new Map(),wish=new Set()
 const flt={q:''};const FKEYS=['line','year','lot','type','series','designer','own','color'];
 const noFilters=()=>{for(const k of FKEYS)flt[k]=[];flt.q=''};noFilters();
 const PER=[10,25,50,100,250];let perPage=50;let sort='',asks=null,det=null;
-const IC={box:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/><circle cx="12" cy="12" r="7"/>',filter:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',back:'<path d="m15 5-7 7 7 7"/>',cart:'<path d="M3 4h2l2.500 11h10l2.500-8H6.200"/><circle cx="9" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
+const IC={image:'<path d="M3 5h18v14H3z"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/>',box:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/><circle cx="12" cy="12" r="7"/>',filter:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',back:'<path d="m15 5-7 7 7 7"/>',cart:'<path d="M3 4h2l2.500 11h10l2.500-8H6.200"/><circle cx="9" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
 add:'<path d="M3 21V10l9-6 9 6v11"/><path d="M12 10.500v8M8 14.500h8"/>',
 share:'<circle cx="6" cy="12" r="2.500"/><circle cx="17" cy="6" r="2.500"/><circle cx="17" cy="18" r="2.500"/><path d="m8.300 10.800 6.400-3.600M8.300 13.200l6.400 3.600"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',

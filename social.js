@@ -753,7 +753,7 @@ function editView() {
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
   newPhoto = null;
   view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}${p.username ? '' : '<p class="mut">Passo 1 de 2: seu perfil público. Em seguida, seus dados para comprar e vender.</p>'}<form id="pf" class="stack">
-    <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">Usar foto do Google</button></div>
+    <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
     <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" aria-describedby="userhint" ${p.username ? 'disabled' : ''}></span><small id="userhint" aria-live="polite">${p.username ? 'O nome de usuário não pode ser mudado.' : USERHINT}</small></label>
     <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
     <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label>
