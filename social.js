@@ -232,7 +232,7 @@ function sfDraw() {
   const el = $('#sf'); if (!el || !sf) return;
   el.innerHTML = `<h3>SuperFrete</h3>` + (sf.connected
     ? `<p>Conectada${sf.name ? ` como <b>${esc(sf.name)}</b>` : ''}. Saldo: <b>${brl(sf.balance)}</b>. As etiquetas são pagas por essa carteira.</p><div class="row"><button data-s="sfoff">Desconectar</button></div>`
-    : `<p class="mut">Conecte sua conta para gerar etiquetas, pagas pela sua carteira. Na SuperFrete, abra <a href="${esc(sf.panel)}" target="_blank" rel="noopener">Integrações</a>, busque por “api”, toque em Integrar, crie o token e cole aqui.</p><p class="mut">O token dá acesso à sua conta, inclusive ao saldo. A G164 o guarda no servidor para cotar, gerar e rastrear seus envios. Você pode desconectar quando quiser.</p><form id="sfform" class="stack"><label>Token da SuperFrete<input name="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="pri">Conectar</button></form>`);
+    : `<p class="mut">É obrigatória para anunciar: as etiquetas das suas vendas são pagas pela sua carteira. Na SuperFrete, abra <a href="${esc(sf.panel)}" target="_blank" rel="noopener">Integrações</a>, busque por “api”, toque em Integrar, crie o token e cole aqui.</p><p class="mut">O token dá acesso à sua conta, inclusive ao saldo. A G164 o guarda no servidor para cotar, gerar e rastrear seus envios. Você pode desconectar quando quiser.</p><form id="sfform" class="stack"><label>Token da SuperFrete<input name="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="pri">Conectar</button></form>`);
 }
 document.addEventListener('submit', async e => {
   const f = e.target; if (f.id !== 'sfform') return;
@@ -506,12 +506,20 @@ function unlink(id) {
   }
 }
 
-function sellForm(k, i) {
+async function sellForm(k, i) {
   if (!need()) return;
   const u = units(k)[i];
   if (u.l) return openAd(u.l);
   if (!profile?.username) { go('editar-perfil'); return say('Crie seu perfil antes de anunciar.'); }
   if (!cadOk()) return askCad('Preencha seus dados de cadastro antes de anunciar.');
+  if (window.FRETE_URL && !sf?.connected) {
+    const uid = user.uid;
+    $('#sell').innerHTML = '<p class="mut">Conferindo sua SuperFrete…</p>';
+    try { const a = await frete('account', {}); if (user?.uid !== uid) return; sf = a; sfFor = uid; }
+    catch (e) { console.error(e); if ($('#sell')) $('#sell').innerHTML = ''; return say('Não consegui conferir sua SuperFrete. Tente de novo.'); }
+    if (!sf.connected) { if ($('#dlg').open) $('#dlg').close(); go('editar-perfil'); say('Conecte sua SuperFrete para anunciar.'); return $('#sf')?.scrollIntoView(); }
+    if (!$('#sell') || handle !== k) return;
+  }
   $('#sell').innerHTML = `<form id="adform" class="stack" data-k="${esc(k)}" data-i="${i}"><label>Preço (R$)<input name="price" inputmode="decimal" required></label>
     <label>Estado da miniatura<select name="cond">${condOptions()}</select></label><label>Observações<textarea name="note" maxlength="500"></textarea></label>
     <label class="btn">${icon('camera')}Suas fotos (até ${MAXPICS})<input type="file" accept="image/*" multiple id="adpics" hidden></label><div id="picks" class="picks"></div>
@@ -617,22 +625,78 @@ const adult = birth => { const d = new Date(birth + 'T00:00'); d.setFullYear(d.g
 const cadOk = () => !!(cad && /^\d{11}$/.test(cad.phone) && docType(cad.doc) && cad.name && cad.cep && cad.street && cad.number && cad.district && cad.city && UFS.includes(cad.uf));
 const address = c => `${c.name}\n${c.street}, ${c.number}${c.complement ? ' - ' + c.complement : ''}\n${c.district} - ${c.city}/${c.uf}\nCEP ${c.cep.slice(0, 5)}-${c.cep.slice(5)}`;
 function askCad(msg) { if ($('#dlg').open) $('#dlg').close(); go('editar-perfil'); say(msg); $('#cad')?.scrollIntoView(); }
+const cadField = (label, name, attrs = '') => `<label>${label}<input name="${name}" value="${esc(cad?.[name])}" ${attrs}></label>`;
+const personalFields = () => `${cadField('Nome completo ou razão social', 'name', 'required maxlength="100" autocomplete="name"')}
+    ${cadField('CPF ou CNPJ', 'doc', 'required maxlength="18" autocapitalize="characters" autocomplete="off"')}
+    ${cadField('Data de nascimento (para CPF)', 'birth', 'type="date" autocomplete="bday"')}
+    <div class="phone"><label>DDD<input name="ddd" required inputmode="numeric" maxlength="2" placeholder="51" value="${esc((cad?.phone || '').slice(0, 2))}"></label><label>Celular<input name="cel" required inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc((cad?.phone || '').slice(2))}"></label></div>
+    ${cadField('Chave Pix (opcional, para receber por vendas)', 'pix', 'maxlength="100" autocomplete="off" autocapitalize="none"')}`;
+const addressFields = () => `${cadField('CEP', 'cep', 'required inputmode="numeric" maxlength="9" autocomplete="postal-code" placeholder="90000-000"')}
+    ${cadField('Rua', 'street', 'required maxlength="100" autocomplete="address-line1"')}
+    <div class="phone">${cadField('Número', 'number', 'required maxlength="10"')}${cadField('Complemento', 'complement', 'maxlength="60" autocomplete="address-line2"')}</div>
+    ${cadField('Bairro', 'district', 'required maxlength="60"')}
+    ${cadField('Cidade', 'city', 'required maxlength="60" autocomplete="address-level2"')}
+    ${cadField('UF', 'uf', 'required maxlength="2" autocapitalize="characters" autocomplete="address-level1"')}
+    <label class="check"><input type="checkbox" name="ok" required ${cad?.ok ? 'checked' : ''}>Autorizo o uso destes dados nas minhas compras e vendas na G164.</label>`;
 function cadForm() {
-  const c = cad || {}, field = (label, name, attrs = '') => `<label>${label}<input name="${name}" value="${esc(c[name])}" ${attrs}></label>`;
   return `<h3>Dados para comprar e vender</h3><p class="mut">Privados: só você vê. Ao fazer um pedido, o vendedor recebe seu nome, CPF/CNPJ e endereço; ao aceitar um, o comprador vê sua chave Pix.</p><form id="cad" class="stack">
-    ${field('Nome completo ou razão social', 'name', 'required maxlength="100" autocomplete="name"')}
-    ${field('CPF ou CNPJ', 'doc', 'required maxlength="18" autocapitalize="characters" autocomplete="off"')}
-    ${field('Data de nascimento (para CPF)', 'birth', 'type="date" autocomplete="bday"')}
-    <div class="phone"><label>DDD<input name="ddd" required inputmode="numeric" maxlength="2" placeholder="51" value="${esc((c.phone || '').slice(0, 2))}"></label><label>Celular<input name="cel" required inputmode="numeric" maxlength="10" placeholder="99999-9999" value="${esc((c.phone || '').slice(2))}"></label></div>
-    ${field('Chave Pix (para receber por vendas)', 'pix', 'maxlength="100" autocomplete="off" autocapitalize="none"')}
-    ${field('CEP', 'cep', 'required inputmode="numeric" maxlength="9" autocomplete="postal-code" placeholder="90000-000"')}
-    ${field('Rua', 'street', 'required maxlength="100" autocomplete="address-line1"')}
-    <div class="phone">${field('Número', 'number', 'required maxlength="10"')}${field('Complemento', 'complement', 'maxlength="60" autocomplete="address-line2"')}</div>
-    ${field('Bairro', 'district', 'required maxlength="60"')}
-    ${field('Cidade do endereço', 'city', 'required maxlength="60" autocomplete="address-level2"')}
-    ${field('UF', 'uf', 'required maxlength="2" autocapitalize="characters" autocomplete="address-level1"')}
-    <label class="check"><input type="checkbox" name="ok" required ${c.ok ? 'checked' : ''}>Autorizo o uso destes dados nas minhas compras e vendas na G164.</label>
+    ${personalFields()}
+    ${addressFields()}
     <button class="pri">Salvar dados</button></form>`;
+}
+
+/* ---------- assistente de cadastro: perfil, seus dados, endereço; só grava no último passo ---------- */
+const STEPS = ['Perfil', 'Seus dados', 'Endereço'];
+function wizard() {
+  if ($('#wiz')?.dataset.uid === user.uid) return; // redesenhar apagaria o que foi digitado
+  const isNew = !profile?.username, p = { name: user.displayName || '' };
+  newPhoto = null;
+  const actions = (back, next) => `<p class="werr" role="alert"></p><div class="wnav">${back ? `<button type="button" data-s="wstep" data-i="${back}">Voltar</button>` : ''}<button class="pri">${next}</button></div>`;
+  $('#view').innerHTML = `<div id="wiz" class="narrow" data-uid="${esc(user.uid)}"><h2>${isNew ? 'Crie sua conta' : 'Complete seu cadastro'}</h2>
+    <ol class="steps">${STEPS.slice(isNew ? 0 : 1).map(t => `<li>${t}</li>`).join('')}</ol>
+    ${isNew ? `<form id="pf" class="stack">
+      <div class="row photorow"><span id="myphoto">${avatar(user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
+      <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="userhint"></span><small id="userhint" aria-live="polite">${USERHINT}</small></label>
+      <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
+      <label>Sobre você (opcional)<textarea name="bio" maxlength="300"></textarea></label>
+      ${actions(0, 'Continuar')}</form>` : ''}
+    <form id="cad" class="stack">
+      <fieldset class="stack" data-step="2"><p class="mut">Privados: só você vê. O vendedor recebe seu nome e CPF/CNPJ quando você faz um pedido.</p>${personalFields()}${actions(isNew ? 1 : 0, 'Continuar')}</fieldset>
+      <fieldset class="stack" data-step="3"><p class="mut">Usado nas entregas e etiquetas. Só a cidade e o estado aparecem no seu perfil público.</p>${addressFields()}${actions(2, isNew ? 'Criar conta' : 'Salvar cadastro')}</fieldset>
+    </form>
+    <div class="row wfoot"><button data-s="logout">${icon('out')}Sair</button>${isNew ? '' : `<button data-s="erase">${icon('trash')}Excluir minha conta</button>`}</div></div>`;
+  showStep(isNew ? 1 : 2);
+}
+function showStep(n) {
+  const first = $('#pf') ? 1 : 2;
+  if ($('#pf')) $('#pf').hidden = n !== 1;
+  $('#cad').hidden = n === 1;
+  // fieldset desligado fica fora da validação do navegador, mas os valores continuam legíveis
+  document.querySelectorAll('#cad fieldset').forEach(f => f.hidden = f.disabled = +f.dataset.step !== n);
+  document.querySelectorAll('.steps li').forEach((li, i) => { li.classList.toggle('done', i + first < n); i + first === n ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'); });
+  document.querySelectorAll('.werr').forEach(x => x.textContent = '');
+  $('#wiz').dataset.at = n; scrollTo(0, 0);
+}
+// no assistente o erro fica junto do botão e o foco vai para o campo
+function cadError(f, name, msg) {
+  const el = f.elements[name], box = $('#wiz') && f.querySelector('fieldset:not([hidden]) .werr, :scope > .werr');
+  box ? box.textContent = msg : say(msg);
+  el?.focus();
+}
+document.addEventListener('input', e => { const x = e.target.closest('#wiz form')?.querySelector('fieldset:not([hidden]) .werr, :scope > .werr'); if (x) x.textContent = ''; });
+async function firstStep(f) {
+  const v = f.elements.username.value.trim().toLowerCase(), button = f.querySelector('.pri');
+  const problem = userProblem(v) || (v ? '' : 'Escolha um nome de usuário.');
+  if (problem) return cadError(f, 'username', problem);
+  if (!f.elements.name.value.trim()) return cadError(f, 'name', 'Escreva o nome que vai aparecer no perfil.');
+  button.disabled = true;
+  try {
+    const d = await fs.collection('usernames').doc(v).get();
+    if (d.exists && d.data().uid !== user.uid) return cadError(f, 'username', 'Esse nome já está em uso. Escolha outro.');
+    if (!$('#cad').elements.name.value) $('#cad').elements.name.value = f.elements.name.value.trim();
+    showStep(2);
+  } catch (e) { console.error(e); cadError(f, 'username', 'Não consegui verificar o nome. Confira a internet e tente de novo.'); }
+  finally { button.disabled = false; }
 }
 // o CEP preenche o endereço (ViaCEP); se falhar, a pessoa digita
 document.addEventListener('input', async e => {
@@ -645,24 +709,39 @@ document.addEventListener('input', async e => {
     for (const [k, v] of [['street', a.logradouro], ['district', a.bairro], ['city', a.localidade], ['uf', a.uf]]) if (v) f.elements[k].value = v;
   } catch (err) { console.error(err); say('Não consegui buscar o CEP. Preencha o endereço à mão.'); }
 });
-document.addEventListener('submit', e => {
+document.addEventListener('submit', async e => {
   const f = e.target; if (f.id !== 'cad') return;
   e.preventDefault(); if (!need()) return;
   const v = Object.fromEntries(['name', 'doc', 'birth', 'pix', 'cep', 'street', 'number', 'complement', 'district', 'city', 'uf'].map(k => [k, f.elements[k].value.trim()]));
   v.doc = v.doc.toUpperCase().replace(/[^0-9A-Z]/g, ''); v.cep = v.cep.replace(/\D/g, ''); v.uf = v.uf.toUpperCase();
-  const ddd = f.elements.ddd.value.replace(/\D/g, ''), cel = f.elements.cel.value.replace(/\D/g, '');
-  if (!(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel))) return say('Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).');
+  const ddd = f.elements.ddd.value.replace(/\D/g, ''), cel = f.elements.cel.value.replace(/\D/g, ''), type = docType(v.doc);
   v.phone = ddd + cel;
-  const type = docType(v.doc);
-  if (!type) return say('Confira o CPF ou CNPJ: os números não batem.');
-  if (type === 'cpf' && !(v.birth && adult(v.birth))) return say('Informe a data de nascimento. É preciso ter 18 anos para comprar e vender.');
+  const personal = () => !v.name ? ['name', 'Escreva seu nome completo.']
+    : !type ? ['doc', 'Confira o CPF ou CNPJ: os números não batem.']
+    : type === 'cpf' && !(v.birth && adult(v.birth)) ? ['birth', 'Informe a data de nascimento. É preciso ter 18 anos para comprar e vender.']
+    : !(/^[1-9][1-9]$/.test(ddd) && /^9\d{8}$/.test(cel)) ? ['cel', 'Confira o DDD (2 dígitos) e o celular (9 dígitos, começando com 9).'] : null;
+  const address = () => v.cep.length !== 8 ? ['cep', 'Digite um CEP com 8 números.']
+    : ['street', 'number', 'district', 'city'].some(k => !v[k]) ? [['street', 'number', 'district', 'city'].find(k => !v[k]), 'Preencha todos os campos do endereço.']
+    : !UFS.includes(v.uf) ? ['uf', 'Confira a UF. Exemplo: RS.'] : null;
+  const wiz = $('#wiz'), step = +wiz?.dataset.at;
+  const bad = step === 2 ? personal() : personal() || address();
+  if (bad) { if (wiz && step === 3 && personal()) showStep(2); return cadError(f, ...bad); }
+  if (step === 2) return showStep(3);
   if (type === 'cnpj') v.birth = '';
-  if (v.cep.length !== 8) return say('Digite um CEP com 8 números.');
-  if (!UFS.includes(v.uf)) return say('Confira a UF. Exemplo: RS.');
-  if (['name', 'street', 'number', 'district', 'city'].some(k => !v[k])) return say('Preencha todos os campos do endereço.');
+  const isNew = !!(wiz && $('#pf'));
+  if (isNew) {
+    const button = f.querySelector('fieldset:not([hidden]) .pri'); button.disabled = true;
+    const created = await saveProfile($('#pf'), `${v.city} - ${v.uf}`);
+    button.disabled = false;
+    if (!created) return showStep(1);
+  }
   cad = { ...v, ok: now() }; cep = v.cep;
   mine().collection('private').doc('cadastro').set(cad).then(() => fs.collection('contacts').doc(user.uid).delete()).catch(failed);
-  syncZip(); say('Dados salvos.');
+  syncZip();
+  if (!wiz) return say('Dados salvos.');
+  wiz.remove();
+  isNew ? go(profile.username) : render();
+  say(isNew ? 'Conta criada.' : 'Cadastro completo.');
 });
 
 /* ---------- página inicial: slides (Firestore) e vistos recentemente (neste aparelho) ---------- */
@@ -749,19 +828,20 @@ function editView() {
   if (!authReady) { view.innerHTML = '<p>Carregando…</p>'; return; }
   if (!user) { view.innerHTML = '<h2>Entrar</h2><p>Entre para salvar sua coleção, anunciar e falar com vendedores. O login é feito pelo Google; o site não recebe nem guarda sua senha.</p><button class="pri" data-s="login">Entrar com o Google</button>'; return; }
   if (!loaded) { view.innerHTML = '<p>Não consegui carregar seu perfil. Confira a internet e recarregue a página.</p><button data-s="logout">Sair</button>'; return; }
-  const p = profile || { name: user.displayName || '' };
+  if (!profile?.username || !cadOk()) return wizard();
+  const p = profile;
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
   newPhoto = null;
-  view.innerHTML = `<h2>${p.username ? 'Editar perfil' : 'Crie seu perfil'}</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}${p.username ? '' : '<p class="mut">Passo 1 de 2: seu perfil público. Em seguida, seus dados para comprar e vender.</p>'}<form id="pf" class="stack">
+  view.innerHTML = `<h2>Editar perfil</h2>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}<form id="pf" class="stack">
     <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
-    <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" aria-describedby="userhint" ${p.username ? 'disabled' : ''}></span><small id="userhint" aria-live="polite">${p.username ? 'O nome de usuário não pode ser mudado.' : USERHINT}</small></label>
+    <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" required maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" aria-describedby="userhint" disabled></span><small id="userhint">O nome de usuário não pode ser mudado.</small></label>
     <label>Nome público<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
     <label>Sobre você<textarea name="bio" maxlength="300">${esc(p.bio)}</textarea></label>
     <label>Cidade<input name="city" autocomplete="off" placeholder="Digite e escolha na lista" value="${esc(town)}" ${town ? 'data-ok="1"' : ''}></label><div id="towns" class="stack"></div>
     <label>Estado<span class="uf"><span id="ufflag">${flag(town)}</span><input name="uf" disabled value="${esc(town.slice(-2))}"></span></label>
     <p class="mut">Sua coleção aparece no perfil para todos, sem os valores pagos.</p>
-    <button class="pri">${p.username ? 'Salvar perfil' : 'Criar perfil'}</button></form>
-    ${p.username ? cadForm() : ''}${p.username && window.FRETE_URL ? '<div id="sf"></div>' : ''}${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
+    <button class="pri">Salvar perfil</button></form>
+    ${cadForm()}${window.FRETE_URL ? '<div id="sf"></div>' : ''}${aiBox()}<h3>Conta</h3><div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`;
   if ($('#sf')) { sfFor = ''; sfDraw(); loadSf(); } // saldo atualizado a cada visita
 }
 
@@ -804,14 +884,15 @@ document.addEventListener('input', e => {
     } catch (err) { console.error(err); if (input.value.trim() === v) show('Não consegui verificar agora. Confiro ao criar o perfil.'); }
   }, 350);
 });
-async function saveProfile(f) {
-  const isNew = !profile?.username, username = isNew ? f.username.value.trim().toLowerCase() : profile.username;
+async function saveProfile(f, newCity) {
+  const isNew = !profile?.username, username = isNew ? f.elements.username.value.trim().toLowerCase() : profile.username;
   if (isNew && (!NAME.test(username) || RESERVED.includes(username) || byId.has(username))) return say('Use de 3 a 20 caracteres: letras minúsculas, números, - ou _.');
-  if (f.city.value.trim() && !f.city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
-  const next = { username, name: f.name.value.trim(), city: f.city.value.trim(), bio: f.bio.value.trim(), photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
+  const city = f.elements.city;
+  if (city?.value.trim() && !city.dataset.ok) return say('Escolha a cidade na lista de sugestões.');
+  const next = { username, name: f.elements.name.value.trim(), city: newCity ?? city.value.trim(), bio: f.bio.value.trim(), photo: newPhoto ?? (profile?.photo || user.photoURL || '') };
   next.shelf = shelf();
   const ref = fs.collection('usernames').doc(username);
-  const button = f.querySelector('button.pri'); button.disabled = true;
+  const button = f.querySelector('.pri'); button.disabled = true;
   try {
     const b = fs.batch();
     if (isNew) {
@@ -824,9 +905,9 @@ async function saveProfile(f) {
     // nome novo só vale quando o servidor confirma; o resto fica na fila se faltar internet
     isNew ? await sent : sent.catch(failed);
   } catch (e) { console.error(e); button.disabled = false; return say('Não consegui salvar. O nome pode já estar em uso, ou faltou internet.'); }
-  profile = next; showMe();
-  if (isNew) { editView(); $('#cad').scrollIntoView(); return say('Perfil criado. Agora preencha seus dados para comprar e vender.'); }
-  go(username); say('Perfil salvo.');
+  profile = next; showMe(); button.disabled = false;
+  if (!isNew) { go(username); say('Perfil salvo.'); }
+  return true;
 }
 
 async function teamList() {
@@ -895,6 +976,7 @@ document.addEventListener('click', async e => {
     page = 1; drawProfile();
   }
   else if (s === 'town') { const f = t.closest('form'); f.city.value = t.dataset.v; f.city.dataset.ok = '1'; f.uf.value = t.dataset.v.slice(-2); f.querySelector('#ufflag').innerHTML = flag(t.dataset.v); f.querySelector('#towns').innerHTML = ''; }
+  else if (s === 'wstep') showStep(+t.dataset.i);
   else if (s === 'order') placeOrders(t);
   else if (['oaccept', 'ocancel', 'odone'].includes(s)) orderAction(s, id);
   else if (s === 'olabel' || s === 'oprint') labelAction(s, id, t);
@@ -922,7 +1004,7 @@ document.addEventListener('submit', async e => {
     fs.collection('roles').doc(email).set({ role: level }).then(() => { f.reset(); teamList(); say('Função salva. Vale quando a pessoa abrir o site de novo.'); }, failed);
     return;
   }
-  if (f.id === 'pf') return saveProfile(f);
+  if (f.id === 'pf') return $('#wiz') ? firstStep(f) : saveProfile(f);
   const price = money(f.price.value);
   if (!price) return say('Digite um preço maior que zero.');
   if (f.id === 'adform') {
@@ -940,6 +1022,6 @@ document.addEventListener('submit', async e => {
     if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); if (sale.h) publish(b, sale); dropListing(b, id); })) { $('#dlg').close(); render(); say('Venda registrada.'); }
   }
 });
-document.addEventListener('input', e => { if (e.target.name === 'city') suggest(e.target); });
+document.addEventListener('input', e => { if (e.target.name === 'city' && e.target.form?.id === 'pf') suggest(e.target); });
 document.addEventListener('input', e => { if (e.target.id === 'mq') { mq = e.target.value; page = 1; drawAds(); } });
 document.addEventListener('change', e => { if (e.target.id === 'mc') { mcond = e.target.value; page = 1; drawAds(); } });
