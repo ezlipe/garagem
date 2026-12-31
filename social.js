@@ -517,7 +517,7 @@ async function sellForm(k, i) {
     $('#sell').innerHTML = '<p class="mut">Conferindo sua SuperFrete…</p>';
     try { const a = await frete('account', {}); if (user?.uid !== uid) return; sf = a; sfFor = uid; }
     catch (e) { console.error(e); if ($('#sell')) $('#sell').innerHTML = ''; return say('Não consegui conferir sua SuperFrete. Tente de novo.'); }
-    if (!sf.connected) { if ($('#dlg').open) $('#dlg').close(); editSec = 'sf'; go('editar-perfil'); return say('Conecte sua SuperFrete para anunciar.'); }
+    if (!sf.connected) { if ($('#dlg').open) $('#dlg').close(); wanted = 'sf'; go('editar-perfil'); return say('Conecte sua SuperFrete para anunciar.'); }
     if (!$('#sell') || handle !== k) return;
   }
   adWizard(k, i);
@@ -640,7 +640,7 @@ console.assert(docType('529.982.247-25') === 'cpf' && docType('11.222.333/0001-8
 const adult = birth => { const d = new Date(birth + 'T00:00'); d.setFullYear(d.getFullYear() + 18); return d <= new Date(); };
 const cadOk = () => !!(cad && /^\d{11}$/.test(cad.phone) && docType(cad.doc) && cad.name && cad.cep && cad.street && cad.number && cad.district && cad.city && UFS.includes(cad.uf));
 const address = c => `${c.name}\n${c.street}, ${c.number}${c.complement ? ' - ' + c.complement : ''}\n${c.district} - ${c.city}/${c.uf}\nCEP ${c.cep.slice(0, 5)}-${c.cep.slice(5)}`;
-function askCad(msg) { if ($('#dlg').open) $('#dlg').close(); editSec = 'dados'; go('editar-perfil'); say(msg); }
+function askCad(msg) { if ($('#dlg').open) $('#dlg').close(); wanted = 'dados'; go('editar-perfil'); say(msg); }
 const cadField = (label, name, attrs = '') => `<label>${label}<input name="${name}" value="${esc(cad?.[name])}" ${attrs}></label>`;
 // máscara do número conforme o tipo; o CNPJ novo aceita letras nas 12 primeiras posições
 function maskDoc(v, kind) {
@@ -923,16 +923,26 @@ function adminView() {
   reportList();
 }
 
-const SECTIONS = [['perfil', 'Perfil'], ['dados', 'Dados cadastrais'], ['endereco', 'Endereço de entrega'], ['sf', 'SuperFrete'], ['ia', 'Leitura por IA'], ['conta', 'Conta']];
-let editSec = 'perfil';
+const SECTIONS = [['perfil', 'Perfil', 'user'], ['dados', 'Dados cadastrais', 'idcard'], ['endereco', 'Endereço de entrega', 'pin'], ['sf', 'SuperFrete', 'truck'], ['ia', 'Leitura por IA', 'spark'], ['conta', 'Conta', 'gear']];
+// editSec vazio = lista de seções no celular (no computador, mostra o Perfil); wanted = atalho de outra tela
+let editSec = '', wanted = '';
+const narrow = () => matchMedia('(max-width: 759px)').matches;
 function showSection(id) {
-  if (!$(`#edit [data-sec="${id}"]`)) id = 'perfil';
-  editSec = id;
-  document.querySelectorAll('#edit [data-sec]').forEach(x => x.hidden = x.dataset.sec !== id);
-  document.querySelectorAll('.sidenav button').forEach(x => x.dataset.id === id ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
-  $('#cad')?.classList.toggle('off', id !== 'dados' && id !== 'endereco');
-  $('.sidenav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const open = !!(id && $(`#edit [data-sec="${id}"]`)), shown = open ? id : 'perfil';
+  editSec = open ? id : '';
+  $('#edit').classList.toggle('open', open);
+  document.querySelectorAll('#edit [data-sec]').forEach(x => x.hidden = x.dataset.sec !== shown);
+  document.querySelectorAll('.sidenav button').forEach(x => x.dataset.id === shown ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
+  $('#cad')?.classList.toggle('off', shown !== 'dados' && shown !== 'endereco');
 }
+// o "voltar" do celular volta para a lista
+addEventListener('popstate', e => { if (!$('#edit')) return; document.activeElement?.blur(); editSec = e.state?.sec || ''; });
+function openSection(id) {
+  if (narrow() && !editSec) history.pushState({ ...history.state, sec: id }, '');
+  showSection(id);
+  if (narrow()) scrollTo(0, 0);
+}
+function closeSection() { history.state?.sec ? history.back() : showSection(''); }
 // nome de usuário: uma troca a cada 30 dias (as regras do Firebase conferem)
 const nextRename = (at = profile?.usernameAt?.toMillis?.()) => at && at + 30 * 864e5 > Date.now() ? at + 30 * 864e5 : 0;
 console.assert(!nextRename(0) && !nextRename(Date.now() - 31 * 864e5) && nextRename(Date.now()), 'nextRename');
@@ -950,14 +960,16 @@ function editView() {
   if (!user) { view.innerHTML = '<h2>Entrar</h2><p>Entre para salvar sua coleção, anunciar e falar com vendedores. O login é feito pelo Google; o site não recebe nem guarda sua senha.</p><button class="pri" data-s="login">Entrar com o Google</button>'; return; }
   if (!loaded) { view.innerHTML = '<p>Não consegui carregar seu perfil. Confira a internet e recarregue a página.</p><button data-s="logout">Sair</button>'; return; }
   if (!profile?.username || !cadOk()) return wizard();
-  if ($('#edit')?.dataset.uid === user.uid) return showSection(editSec); // redesenhar apagaria o que está sendo digitado
+  if ($('#edit')?.dataset.uid === user.uid) { showSection(wanted || editSec); wanted = ''; return; } // redesenhar apagaria o que está sendo digitado
+  editSec = wanted || history.state?.sec || ''; wanted = '';
   const p = profile;
   const town = / - [A-Z]{2}$/.test(p.city || '') ? p.city : ''; // cidade digitada antes precisa ser escolhida de novo
   newPhoto = null;
   const secs = SECTIONS.filter(([id]) => id !== 'sf' || window.FRETE_URL);
   const saved = '<p class="saved" role="status"></p>';
-  view.innerHTML = `<div id="edit" data-uid="${esc(user.uid)}"><h2>Editar perfil</h2><p class="mut">As alterações são salvas sozinhas quando você sai do campo.</p>
-    <div class="editgrid"><div class="sidenav" role="navigation" aria-label="Seções do perfil">${secs.map(([id, t]) => `<button data-s="sec" data-id="${id}">${t}</button>`).join('')}</div><div>
+  view.innerHTML = `<div id="edit" data-uid="${esc(user.uid)}"><div class="edithead"><h2>Editar perfil</h2><p class="mut">As alterações são salvas sozinhas quando você sai do campo.</p></div>
+    <div class="editgrid"><div class="sidenav" role="navigation" aria-label="Seções do perfil">${secs.map(([id, t, ic]) => `<button data-s="sec" data-id="${id}">${icon(ic)}<span>${t}</span>${icon('next')}</button>`).join('')}</div><div class="panel">
+    <button class="backrow" data-s="secback">${icon('back')}Editar perfil</button>
     <section data-sec="perfil"><h3>Perfil</h3>${role ? `<p class="mut">Nível: ${ROLES[role]}</p>` : ''}<form id="pf" class="stack">
       <div class="row photorow"><span id="myphoto">${avatar(p.photo || user.photoURL)}</span><label class="btn">${icon('camera')}Trocar foto de perfil<input type="file" accept="image/*" id="avatarfile" hidden></label><button type="button" data-s="gphoto">${icon('image')}Usar foto do Google</button></div>
       <label>Nome de usuário<span class="handle"><span>${esc(location.host + BASE)}</span><input name="username" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(p.username)}" aria-describedby="userhint" ${nextRename() ? 'disabled' : ''}></span><small id="userhint" aria-live="polite">${renameHint()}</small></label>
@@ -1112,8 +1124,9 @@ document.addEventListener('click', async e => {
   const { s, id, u, k, i } = t.dataset;
   if (s === 'login') firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(err => { console.error(err); say('Não foi possível entrar. Permita a janela do Google e tente de novo.'); });
   else if (s === 'gphoto') pickPhoto(user.photoURL || '');
-  else if (s === 'sec') showSection(id);
-  else if (s === 'gosf') { editSec = 'sf'; go('editar-perfil'); }
+  else if (s === 'sec') openSection(id);
+  else if (s === 'secback') closeSection();
+  else if (s === 'gosf') { wanted = 'sf'; go('editar-perfil'); }
   else if (s === 'logout') firebase.auth().signOut();
   else if (s === 'sell') sellForm(handle, +i);
   else if (s === 'ad') openAd(id);
