@@ -32,6 +32,15 @@ const publish = (b, v) => b.set(fs.collection('history').doc(v.id), { key: v.key
 
 const mine = () => fs.collection('users').doc(user.uid);
 const listings = () => fs.collection('listings');
+// chave da leitura por IA: fica na conta (só o dono lê); o localStorage é só a cópia deste aparelho
+const aiDoc = () => mine().collection('settings').doc('ia');
+const keepAi = (key, model) => { try { localStorage.setItem('key', key); localStorage.setItem('model', model); } catch {} };
+const dropAi = () => { try { localStorage.removeItem('key'); localStorage.removeItem('model'); } catch {} };
+async function loadAi() {
+  const d = (await aiDoc().get()).data();
+  if (d) keepAi(d.key || '', d.model || '');
+  else if (pref('key')) await aiDoc().set({ key: pref('key'), model: pref('model') }); // salva antes só no aparelho
+}
 // cada foto fica num documento à parte, porque o Firestore limita o tamanho de cada um
 const MAXPICS = 6;
 const photosOf = id => listings().doc(id).collection('photos');
@@ -398,7 +407,7 @@ function startCloud() {
     unsub.forEach(f => f()); unsub = [];
     user = u; role = ''; profile = null; cad = null; cep = ''; orders = []; sf = null; sfFor = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
     loaded = false; showMe();
-    if (!u) { authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
+    if (!u) { dropAi(); authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
     const redraw = () => { if (!$('#dlg').open && !$('#sell')?.firstChild && !['home', 'scan', 'edit', 'user', 'orders'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
     try {
@@ -410,6 +419,7 @@ function startCloud() {
       if (!cad?.phone) { const old = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp; if (old) cad = { ...cad, phone: old.slice(2) }; }
       loaded = true;
     } catch (e) { console.error(e); }
+    await loadAi().catch(e => console.error(e));
     let first = true;
     unsub.push(mine().collection('cars').onSnapshot(q => {
       own = new Map(); wish = new Set(); photos = new Map();
@@ -979,7 +989,7 @@ function editView() {
       <section class="split" data-sec="dados">${split('Dados cadastrais', 'Privados: só você vê. O vendedor recebe seu nome e CPF/CNPJ quando você faz um pedido.', personalFields() + saved)}</section>
       <section class="split" data-sec="endereco">${split('Endereço de entrega', 'Usado nas entregas e etiquetas. O vendedor recebe quando você faz um pedido.', addressFields() + saved)}</section></form>
     ${window.FRETE_URL ? `<section data-sec="sf"><div id="sf" class="split">${split('SuperFrete', '', '<p class="mut">Consultando…</p>')}</div></section>` : ''}
-    <section class="split" data-sec="ia">${split('Leitura por IA', 'Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica só neste aparelho e a foto é enviada ao Google.', aiBox() + saved)}</section>
+    <section class="split" data-sec="ia">${split('Leitura por IA', 'Sem chave, o app lê só o texto da cartela. Com uma chave do Google AI Studio (Gemini), ele também analisa a miniatura solta. A chave fica salva na sua conta, vale em qualquer aparelho e só você consegue lê-la. A foto é enviada ao Google.', aiBox() + saved)}</section>
     <section class="split" data-sec="conta">${split('Conta', '', `<div class="row"><button data-s="logout">${icon('out')}Sair</button><button data-s="erase">${icon('trash')}Excluir minha conta</button></div>`)}</section>
     </div></div></div>`;
   showSection(editSec);
@@ -1075,8 +1085,9 @@ async function savePf() {
 document.addEventListener('change', e => {
   if (!e.target.closest('#edit')) return;
   if (e.target.closest('#ai')) {
-    try { localStorage.setItem('key', $('#key').value.trim()); localStorage.setItem('model', $('#model').value.trim()); note('Salvo neste aparelho.'); }
-    catch { note('O navegador não deixou salvar a chave.', true); }
+    const key = $('#key').value.trim(), model = $('#model').value.trim();
+    keepAi(key, model);
+    aiDoc().set({ key, model }).then(() => note('Salvo na sua conta.'), err => { console.error(err); note('Não consegui salvar a chave na sua conta. Tente de novo.', true); });
     return;
   }
   const form = e.target.form?.id;
@@ -1103,7 +1114,7 @@ async function erase() {
   if (window.FRETE_URL) await frete('disconnect', {}); // o token sai junto com a conta
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
-  refs.push(fs.collection('contacts').doc(user.uid), ...orders.map(o => orderDoc(o.id)));
+  refs.push(aiDoc(), fs.collection('contacts').doc(user.uid), ...orders.map(o => orderDoc(o.id)));
   (await listings().where('seller', '==', user.uid).get()).docs.forEach(d => { for (let i = 0; i < MAXPICS; i++) refs.push(photosOf(d.id).doc(String(i))); });
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }

@@ -43,6 +43,15 @@ test('coleção, valores pagos e vendas são só do dono', async () => {
   }
 });
 
+test('a chave de IA é só do dono', async () => {
+  await ok(setDoc(doc(as('ana'), 'users/ana/settings/ia'), { key: 'k', model: 'm' }));
+  await ok(getDoc(doc(as('ana'), 'users/ana/settings/ia')));
+  for (const db of [as('bia'), anon()]) {
+    await no(getDoc(doc(db, 'users/ana/settings/ia')));
+    await no(setDoc(doc(db, 'users/ana/settings/ia'), { key: 'x' }));
+  }
+});
+
 test('só o vendedor altera ou apaga o anúncio', async () => {
   await ok(getDoc(doc(anon(), 'listings/a1')));
   await no(updateDoc(doc(as('bia'), 'listings/a1'), { price: 1 }));
