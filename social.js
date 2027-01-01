@@ -45,6 +45,22 @@ async function aiRest(init = {}) {
 const saveAi = ({ key, model }) => aiRest({ method: 'PATCH', body: JSON.stringify({ fields: { key: { stringValue: key }, model: { stringValue: model } } }) });
 // versões antigas guardavam a chave no navegador: sobe para a conta (se ela não tiver) e apaga
 const dropAi = () => { try { localStorage.removeItem('key'); localStorage.removeItem('model'); } catch {} };
+async function loadApp() {
+  const uid = user.uid, ref = mine().collection('settings').doc('app');
+  const saved = (await ref.get()).data() || {};
+  if (user?.uid !== uid) return;
+  // o que ficou no navegador (antes do login) entra na conta; o carrinho soma, o resto a conta vence
+  const local = Object.fromEntries(KEPT.map(k => [k, pref(k)]).filter(x => x[1]));
+  const list = v => { try { return JSON.parse(v || '[]'); } catch { return []; } };
+  const cart = [...new Set([...list(saved.cart), ...list(local.cart)])], next = { ...local, ...saved };
+  if (cart.length) next.cart = JSON.stringify(cart);
+  if (Object.keys(local).length) await ref.set(next, { merge: true });
+  mem = next; acct = (k, v) => ref.set({ [k]: v }, { merge: true }).catch(e => console.error(e));
+  try { KEPT.forEach(k => localStorage.removeItem(k)); } catch {}
+  applyKept();
+}
+// ao sair, o que é da conta sai da tela
+function leaveAccount() { if (!acct) return; acct = null; mem = {}; applyKept(); }
 async function loadAi() {
   const uid = user.uid;
   let d = await aiRest();
@@ -103,10 +119,11 @@ document.addEventListener('change', async e => {
   if (button) button.disabled = false;
 });
 
-/* ---- carrinho de compras (fica neste aparelho) ---- */
+/* ---- carrinho de compras (na conta; sem login, no navegador) ---- */
 let cartIds = [], cep = '', cartData = []; const shipping = new Map();
 try { const v = JSON.parse(localStorage.getItem('cart')); if (Array.isArray(v)) cartIds = v.filter(x => typeof x === 'string'); } catch {}
-function saveCart() { try { localStorage.setItem('cart', JSON.stringify(cartIds)); } catch {} showCart(); }
+function saveCart() { keep('cart', JSON.stringify(cartIds)); showCart(); }
+function setCart(v) { cartIds = v.filter(x => typeof x === 'string'); showCart(); }
 function showCart() { const c = $('#cartcount'); c.textContent = cartIds.length; c.hidden = !cartIds.length; }
 const inCart = id => cartIds.includes(id);
 const cartButton = (id, cls = '') => `<button class="${cls}" data-s="cart" data-id="${esc(id)}" aria-pressed="${inCart(id)}" aria-label="${inCart(id) ? 'Tirar do carrinho' : 'Colocar no carrinho'}">${icon('cart')}${cls ? (inCart(id) ? 'No carrinho' : 'Comprar') : ''}</button>`;
@@ -418,7 +435,7 @@ function startCloud() {
     unsub.forEach(f => f()); unsub = [];
     user = u; role = ''; profile = null; cad = null; cep = ''; orders = []; sf = null; sfFor = ''; ai = { key: '', model: '' }; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
     loaded = false; showMe();
-    if (!u) { dropAi(); authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
+    if (!u) { leaveAccount(); dropAi(); authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
     const redraw = () => { if (!$('#dlg').open && !$('#sell')?.firstChild && !['home', 'scan', 'edit', 'user', 'orders'].includes(tab) && !document.activeElement?.matches('input,textarea,select')) render(); };
     try {
@@ -430,7 +447,7 @@ function startCloud() {
       if (!cad?.phone) { const old = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp; if (old) cad = { ...cad, phone: old.slice(2) }; }
       loaded = true;
     } catch (e) { console.error(e); }
-    await loadAi().catch(e => console.error(e));
+    await Promise.all([loadAi(), loadApp()].map(p => p.catch(e => console.error(e))));
     let first = true;
     unsub.push(mine().collection('cars').onSnapshot(q => {
       own = new Map(); wish = new Set(); photos = new Map();
@@ -1125,7 +1142,7 @@ async function erase() {
   if (window.FRETE_URL) await frete('disconnect', {}); // o token sai junto com a conta
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
-  refs.push(mine().collection('settings').doc('ia'), fs.collection('contacts').doc(user.uid), ...orders.map(o => orderDoc(o.id)));
+  refs.push(mine().collection('settings').doc('ia'), mine().collection('settings').doc('app'), fs.collection('contacts').doc(user.uid), ...orders.map(o => orderDoc(o.id)));
   (await listings().where('seller', '==', user.uid).get()).docs.forEach(d => { for (let i = 0; i < MAXPICS; i++) refs.push(photosOf(d.id).doc(String(i))); });
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }

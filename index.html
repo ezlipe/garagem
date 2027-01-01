@@ -366,7 +366,7 @@ function paginate(l){const pages=Math.max(1,Math.ceil(l.length/perPage));page=Ma
 const redrawList=()=>{if(tab==='market')drawAds();else if(tab==='user')drawProfile();else if($('#list'))results()};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-page]');if(!t)return;page=+t.dataset.page;redrawList();$('.bar')?.scrollIntoView()});
 document.addEventListener('change',e=>{if(!e.target.matches('[data-jump]'))return;page=Math.round(+e.target.value)||1;redrawList();$('.bar')?.scrollIntoView()});
-document.addEventListener('change',e=>{if(!e.target.matches('[data-per]'))return;const n=+e.target.value;if(!PER.includes(n))return;perPage=n;page=1;try{localStorage.setItem('per',n)}catch{}redrawList()});
+document.addEventListener('change',e=>{if(!e.target.matches('[data-per]'))return;const n=+e.target.value;if(!PER.includes(n))return;perPage=n;page=1;keep('per',n);redrawList()});
 // por preço só entra quem tem anúncio
 function sorted(l,{year,name,price}){if(!sort)return l;
   const by={year:(a,b)=>(year(b)||0)-(year(a)||0),yearold:(a,b)=>(year(a)||9999)-(year(b)||9999),name:(a,b)=>name(a).localeCompare(name(b)),price:(a,b)=>price(a)-price(b),pricehigh:(a,b)=>price(b)-price(a)}[sort];
@@ -460,7 +460,7 @@ function showFound(){const el=$('#res');if(!el)return;if(!found.length){el.inner
   el.innerHTML=(store&&!anon()?`<div class="verdict ${mine.length?'has':'hasnt'}">${found.length===1?(n?`Você já tem (${n})`:'Você não tem'):(mine.length?`Você tem ${mine.length} destas versões`:'Você não tem nenhuma destas')}</div>`:'')+
   (found.length>1?`<p role="status">Qual destas é a sua? Toque em "É esta".</p><div class="cards">${found.map(r=>item(r).replace(/<\/div>$/,`<button class="pri rm" data-pick="${esc(docId(r[0]))}">É esta</button></div>`)).join('')}</div>`:
   `<p role="status">Entrou na lista: <b>${esc(found[0][F.name])}</b>.</p>`)}
-const saveScans=()=>{try{localStorage.setItem('scans',JSON.stringify(scans))}catch{}};
+const saveScans=()=>keep('scans',JSON.stringify(scans));
 const addScan=k=>{scans.push({n:scans.reduce((m,x)=>Math.max(m,x.n),0)+1,k});saveScans()};
 // um resultado entra direto na lista; vários, a pessoa escolhe
 function scanned(list){found=list;if(list.length===1){if(selling&&tab==='scan')return sellNow(docId(list[0][0]));addScan(docId(list[0][0]))}if(tab!=='scan')return;page=1;scanView();$('#res').scrollIntoView({block:'start'})}
@@ -487,6 +487,12 @@ function find(g){const code=norm(g.toy_no).split('-')[0].replace(/\W/g,'');
 const pref=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
 // chave da leitura por IA: vem da conta e só existe em memória, nunca no navegador
 let ai={key:'',model:''};
+// carrinho, listas e preferências: com login ficam na conta (acct grava lá); sem login, no navegador
+const KEPT=['cart','scans','recent','view','per'];
+let mem={},acct=null;
+const kept=k=>k in mem?mem[k]:acct?'':pref(k);
+function keep(k,v){mem[k]=v=String(v);if(acct)return acct(k,v);try{localStorage.setItem(k,v)}catch{}}
+const keptList=k=>{try{const l=JSON.parse(kept(k)||'[]');return Array.isArray(l)?l:[]}catch{return []}};
 const lib=(src,g)=>window[g]?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=()=>{x.remove();no(new Error('lib'))};document.head.append(x)});
 async function shrink(file,max){const b=await createImageBitmap(file),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}
 async function askAI(file){const data=(await shrink(file,1400)).split(',')[1];
@@ -518,9 +524,9 @@ function csv(){const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;retu
   for(const [k,o] of own){const r=byId.get(k)||[];for(const u of o.units)rows.push(['Na coleção',r[F.name],r[F.year],r[F.series],r[F.color],r[F.toy],num(u.p),'',day(u.d)])}
   for(const v of sales){const r=byId.get(v.key)||[];rows.push(['Vendido',v.name,r[F.year],r[F.series],r[F.color],r[F.toy],num(v.paid),num(v.price),day(v.date)])}
   download('hotwheels.csv','\ufeff'+rows.map(l=>l.map(cell).join(';')).join('\n'),'text/csv')}
-const recent=()=>{try{const l=JSON.parse(localStorage.getItem('recent'));return Array.isArray(l)?l:[]}catch{return []}};
+const recent=()=>keptList('recent');
 function carView(key){const r=byId.get(key),u_=units(key),free=u_.findIndex(u=>!u.l);
-  try{localStorage.setItem('recent',JSON.stringify([key,...recent().filter(k=>k!==key)].slice(0,12)))}catch{}
+  keep('recent',JSON.stringify([key,...recent().filter(k=>k!==key)].slice(0,12)));
   const rows=[['Ano',r[F.year]],['Categoria',LINES[r[F.line]]],['Série',r[F.series]],['Nº na série',r[F.sno]],['Nº no ano',r[F.col]],['Cor',r[F.color]],['Código',r[F.toy]],['Designer',r[F.designer]],['Raridade',badge(r)]].filter(x=>x[1]);
   $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="carcols"><div class="media"><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}</div><div class="info"><h2>${esc(r[F.name])} ${first(r)}</h2>
   <button id="buyjump" class="buy" data-act="tooffers" hidden></button>
@@ -580,7 +586,7 @@ async function loadCatalog(fresh){const res=await fetch('catalog.json',fresh?{ca
 let pressed=null;document.addEventListener('pointerdown',e=>pressed=e.target);
 document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed===e.target)e.target.close();return} // clique fora da janela
   const t=e.target.closest('button');if(!t)return;const d=$('#dlg'),k=handle,a=t.dataset.act;
-  if(t.dataset.view){setView(t.dataset.view);try{localStorage.setItem('view',t.dataset.view)}catch{}document.querySelectorAll('[data-view]').forEach(b=>b!==document.body&&b.setAttribute('aria-pressed',b.dataset.view===t.dataset.view))}
+  if(t.dataset.view){setView(t.dataset.view);keep('view',t.dataset.view);document.querySelectorAll('[data-view]').forEach(b=>b!==document.body&&b.setAttribute('aria-pressed',b.dataset.view===t.dataset.view))}
   else if(t.dataset.quick){const c=t.dataset.car,n=units(c).length;
     if(t.dataset.quick==='wish'){if(change(c,()=>wish.has(c)?wish.delete(c):wish.add(c))){mark(c);say(wish.has(c)?'Entrou na lista de desejos.':'Saiu da lista de desejos.')}}
     else if(need()&&(!n||confirm(`Você já tem ${n}. Adicionar outra?`))&&add(c)){mark(c);say('Adicionado à coleção.')}}
@@ -626,7 +632,10 @@ document.addEventListener('change',async e=>{const t=e.target,file=t.files?.[0],
 document.addEventListener('input',e=>{if(e.target.id==='q'||(e.target.id==='hq'&&tab==='cat')){flt.q=e.target.value;page=1;clearTimeout(results.t);results.t=setTimeout(()=>$('#list')&&results(),200)}});
 
 const setView=v=>document.body.dataset.view=v==='list'?'list':'grid';
-setView(pref('view'));try{const v=JSON.parse(pref('scans')||'[]');if(Array.isArray(v))scans=v.filter(x=>x&&typeof x.k==='string'&&Number.isInteger(x.n))}catch{}if(PER.includes(+pref('per')))perPage=+pref('per');
+const PER0=perPage;
+// chamado na abertura, ao entrar e ao sair da conta
+function applyKept(){setView(kept('view'));scans=keptList('scans').filter(x=>x&&typeof x.k==='string'&&Number.isInteger(x.n));perPage=PER.includes(+kept('per'))?+kept('per'):PER0;if(window.setCart)setCart(keptList('cart'))}
+applyKept();
 (async()=>{
   try{await loadCatalog()}catch{$('#view').innerHTML='<p>Não foi possível carregar o catálogo. Confira a internet e abra de novo.</p>';return}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
