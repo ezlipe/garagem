@@ -2,6 +2,7 @@
 import { test, before, beforeEach, after } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp } from 'firebase/firestore';
 
@@ -50,6 +51,19 @@ test('a chave de IA é só do dono', async () => {
     await no(getDoc(doc(db, 'users/ana/settings/ia')));
     await no(setDoc(doc(db, 'users/ana/settings/ia'), { key: 'x' }));
   }
+});
+
+test('a chave de IA pela API REST (como o site lê e grava)', async () => {
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), now = Math.floor(Date.now() / 1000);
+  const token = uid => `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: uid, user_id: uid, aud: 'demo-garagem', iss: 'https://securetoken.google.com/demo-garagem', iat: now, exp: now + 600, firebase: google.firebase })}.`;
+  const url = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/demo-garagem/databases/(default)/documents/users/ana/settings/ia`;
+  const call = (uid, init = {}) => fetch(url, { ...init, headers: { authorization: 'Bearer ' + token(uid) } });
+  const save = uid => call(uid, { method: 'PATCH', body: JSON.stringify({ fields: { key: { stringValue: 'k' }, model: { stringValue: 'm' } } }) });
+  assert.equal((await call('ana')).status, 404);
+  assert.equal((await save('ana')).status, 200);
+  assert.equal((await (await call('ana')).json()).fields.key.stringValue, 'k');
+  assert.equal((await call('bia')).status, 403);
+  assert.equal((await save('bia')).status, 403);
 });
 
 test('só o vendedor altera ou apaga o anúncio', async () => {

@@ -447,11 +447,11 @@ function listView(){
   dataTools());
   results()}
 
-const aiBox=()=>`<form id="ai" class="stack"><label>Chave da API<input id="key" type="password" autocomplete="off" value="${esc(pref('key'))}"></label><label>Modelo<input id="model" value="${esc(pref('model')||'gemini-flash-latest')}"></label></form>`;
+const aiBox=()=>`<form id="ai" class="stack"><label>Chave da API<input id="key" type="password" autocomplete="off" value="${esc(ai.key)}"></label><label>Modelo<input id="model" value="${esc(ai.model||'gemini-flash-latest')}"></label></form>`;
 
 const SCANHINT=['As miniaturas lidas vão para uma lista abaixo. No fim, adicione todas à sua coleção de uma vez.','Mostra se você já tem a miniatura, para não comprar repetida. Nada entra na coleção sem você pedir.','Quando a miniatura é reconhecida, o anúncio dela abre em seguida. Se ainda não estiver na sua coleção, entra automaticamente.'];
 function scanView(){$('#view').innerHTML=`<div><h2>Escanear</h2>${anon()?'':`<div class="row"><button data-mode="0" aria-pressed="${!store&&!selling}">Adicionar à coleção</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button><button data-mode="2" aria-pressed="${selling}">Anunciar</button></div><p class="modehint" aria-live="polite">${SCANHINT[selling?2:store?1:0]}</p>`}
-  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo.${anon()||pref('key')?'':' Miniatura solta é reconhecida melhor com a leitura por IA, que você ativa em <a data-link href="editar-perfil">Editar perfil</a>.'}</p>
+  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo.${anon()||ai.key?'':' Miniatura solta é reconhecida melhor com a leitura por IA, que você ativa em <a data-link href="editar-perfil">Editar perfil</a>.'}</p>
   <div class="row"><label class="btn pri">${icon('camera')}Tirar foto<input type="file" accept="image/*" capture="environment" id="cam" hidden></label><label class="btn">${icon('image')}Da galeria<input type="file" accept="image/*" id="gal" hidden></label></div>
   <form id="code" class="row"><input id="codein" placeholder="Número da cartela ou nome" aria-label="Número ou nome"><button style="flex:none" aria-label="Buscar" title="Buscar">${icon('search')}</button></form><div id="res"></div></div>`+(scans.length?shell():'');
   if(found)showFound();if(scans.length)results()}
@@ -485,11 +485,13 @@ function find(g){const code=norm(g.toy_no).split('-')[0].replace(/\W/g,'');
   const exact=scored.filter(x=>x[0]>=100);return (exact.length?exact:scored).slice(0,8).map(x=>x[1])}
 
 const pref=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
+// chave da leitura por IA: vem da conta e só existe em memória, nunca no navegador
+let ai={key:'',model:''};
 const lib=(src,g)=>window[g]?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=()=>{x.remove();no(new Error('lib'))};document.head.append(x)});
 async function shrink(file,max){const b=await createImageBitmap(file),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}
 async function askAI(file){const data=(await shrink(file,1400)).split(',')[1];
   const prompt='A foto mostra uma miniatura Hot Wheels, na cartela ou solta. Responda só com JSON: {"toy_no":"código de 5 caracteres da cartela ou null","name":"nome do modelo em inglês como a Mattel usa","series":"série impressa ou null","col_no":número X de X/250 ou null,"year":ano de lançamento só se certo, senão null,"color":"cor principal em inglês"}. Não invente código.';
-  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(pref('model')||'gemini-flash-latest')}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':pref('key')},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:{responseMimeType:'application/json'}})});
+  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ai.model||'gemini-flash-latest')}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':ai.key},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:{responseMimeType:'application/json'}})});
   if(!res.ok)throw new Error('IA '+res.status);
   return JSON.parse((await res.json()).candidates[0].content.parts.map(p=>p.text||'').join(''))}
 // o número impresso vale mais que o nome; OCR costuma trocar O/0, I/1, S/5, B/8, Z/2
@@ -500,7 +502,7 @@ function findText(text){const toks=(text.toUpperCase().match(/\b[A-Z0-9]{5}\b/g)
   return cat.map(r=>{const w=norm(r[F.name]).split(/[^a-z0-9]+/).filter(x=>x.length>1),n=w.filter(x=>seen.has(x)).length;return[n>=2&&n/w.length>=.6?n+n/w.length:0,r]}).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,8).map(x=>x[1])}
 async function readPhoto(file){const el=$('#res');el.innerHTML='<p>Lendo a foto…</p>';
   try{lastPhoto=await shrink(file,480);
-    if(pref('key')&&!anon())found=find(await askAI(file));
+    if(ai.key&&!anon())found=find(await askAI(file));
     else{await lib('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','Tesseract');const w=await Tesseract.createWorker('eng');
       try{found=findText((await w.recognize(await shrink(file,2000),{rotateAuto:true})).data.text)}finally{await w.terminate()}}
     scanned(found)}

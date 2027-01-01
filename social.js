@@ -32,14 +32,25 @@ const publish = (b, v) => b.set(fs.collection('history').doc(v.id), { key: v.key
 
 const mine = () => fs.collection('users').doc(user.uid);
 const listings = () => fs.collection('listings');
-// chave da leitura por IA: fica na conta (só o dono lê); o localStorage é só a cópia deste aparelho
-const aiDoc = () => mine().collection('settings').doc('ia');
-const keepAi = (key, model) => { try { localStorage.setItem('key', key); localStorage.setItem('model', model); } catch {} };
+// chave da leitura por IA: fica na conta, só o dono lê. Vai direto ao servidor (REST) porque o
+// Firestore do site guarda no navegador tudo o que lê (modo offline).
+async function aiRest(init = {}) {
+  const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/users/${user.uid}/settings/ia`;
+  const res = await fetch(url, { ...init, cache: 'no-store', headers: { authorization: 'Bearer ' + await user.getIdToken() } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('chave de IA: ' + res.status);
+  const f = (await res.json()).fields || {};
+  return { key: f.key?.stringValue || '', model: f.model?.stringValue || '' };
+}
+const saveAi = ({ key, model }) => aiRest({ method: 'PATCH', body: JSON.stringify({ fields: { key: { stringValue: key }, model: { stringValue: model } } }) });
+// versões antigas guardavam a chave no navegador: sobe para a conta (se ela não tiver) e apaga
 const dropAi = () => { try { localStorage.removeItem('key'); localStorage.removeItem('model'); } catch {} };
 async function loadAi() {
-  const d = (await aiDoc().get()).data();
-  if (d) keepAi(d.key || '', d.model || '');
-  else if (pref('key')) await aiDoc().set({ key: pref('key'), model: pref('model') }); // salva antes só no aparelho
+  const uid = user.uid;
+  let d = await aiRest();
+  if (!d && pref('key')) d = await saveAi({ key: pref('key'), model: pref('model') });
+  dropAi();
+  if (user?.uid === uid) ai = { key: d?.key || '', model: d?.model || '' };
 }
 // cada foto fica num documento à parte, porque o Firestore limita o tamanho de cada um
 const MAXPICS = 6;
@@ -405,7 +416,7 @@ function startCloud() {
   fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   firebase.auth().onAuthStateChanged(async u => {
     unsub.forEach(f => f()); unsub = [];
-    user = u; role = ''; profile = null; cad = null; cep = ''; orders = []; sf = null; sfFor = ''; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
+    user = u; role = ''; profile = null; cad = null; cep = ''; orders = []; sf = null; sfFor = ''; ai = { key: '', model: '' }; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
     loaded = false; showMe();
     if (!u) { dropAi(); authReady = true; if ($('#dlg').open) $('#dlg').close(); return render(); }
     role = await myRole(u);
@@ -1086,8 +1097,8 @@ document.addEventListener('change', e => {
   if (!e.target.closest('#edit')) return;
   if (e.target.closest('#ai')) {
     const key = $('#key').value.trim(), model = $('#model').value.trim();
-    keepAi(key, model);
-    aiDoc().set({ key, model }).then(() => note('Salvo na sua conta.'), err => { console.error(err); note('Não consegui salvar a chave na sua conta. Tente de novo.', true); });
+    ai = { key, model };
+    saveAi(ai).then(() => note('Salvo na sua conta.'), err => { console.error(err); note('Não consegui salvar a chave na sua conta. Tente de novo.', true); });
     return;
   }
   const form = e.target.form?.id;
@@ -1114,7 +1125,7 @@ async function erase() {
   if (window.FRETE_URL) await frete('disconnect', {}); // o token sai junto com a conta
   const refs = [];
   for (const q of [listings().where('seller', '==', user.uid), mine().collection('cars'), mine().collection('sales'), fs.collection('follows').where('by', '==', user.uid), fs.collection('follows').where('to', '==', user.uid)]) (await q.get()).docs.forEach(d => refs.push(d.ref));
-  refs.push(aiDoc(), fs.collection('contacts').doc(user.uid), ...orders.map(o => orderDoc(o.id)));
+  refs.push(mine().collection('settings').doc('ia'), fs.collection('contacts').doc(user.uid), ...orders.map(o => orderDoc(o.id)));
   (await listings().where('seller', '==', user.uid).get()).docs.forEach(d => { for (let i = 0; i < MAXPICS; i++) refs.push(photosOf(d.id).doc(String(i))); });
   unsub.forEach(f => f()); unsub = [];
   for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
