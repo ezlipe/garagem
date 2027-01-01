@@ -31,7 +31,8 @@ async function whoIs(env, request) {
     { method: 'POST', headers: { 'content-type': 'application/json', referer: env.ORIGIN + '/' }, body: JSON.stringify({ idToken: token }) });
   const u = (await res.json().catch(() => ({}))).users?.[0];
   if (!res.ok || !u) throw new Fail('Sessão expirada. Entre de novo.', 401);
-  return { uid: u.localId, token };
+  const app = request.headers.get('x-firebase-appcheck');
+  return { uid: u.localId, token, auth: { authorization: `Bearer ${token}`, ...(app ? { 'x-firebase-appcheck': app } : {}) } };
 }
 
 // Firestore com o login de quem chamou: valem as mesmas regras do site
@@ -39,7 +40,7 @@ const decode = v => 'mapValue' in v ? fields(v.mapValue.fields) : 'integerValue'
 const fields = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, decode(v)]));
 const docUrl = (env, path) => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT}/databases/(default)/documents/${path}`;
 async function getDoc(env, user, path) {
-  const res = await fetch(docUrl(env, path), { headers: { authorization: `Bearer ${user.token}` } });
+  const res = await fetch(docUrl(env, path), { headers: user.auth });
   if (!res.ok) throw new Fail('Não consegui ler o pedido ou o cadastro.', res.status === 404 ? 404 : 403);
   const d = await res.json();
   return { ...fields(d.fields), updateTime: d.updateTime };
@@ -119,7 +120,7 @@ export const routes = {
       // grava antes de pagar: se o pagamento falhar, tentar de novo usa a mesma etiqueta
       for (const x of list) {
         const res = await fetch(`${docUrl(env, 'orders/' + x.id)}?updateMask.fieldPaths=label&currentDocument.updateTime=${encodeURIComponent(x.updateTime)}`,
-          { method: 'PATCH', headers: { authorization: `Bearer ${user.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { label: { stringValue: label } } }) });
+          { method: 'PATCH', headers: { ...user.auth, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { label: { stringValue: label } } }) });
         if (!res.ok) throw new Fail('Não consegui ligar a etiqueta ao pedido. Tente de novo.', 409);
       }
     }
@@ -145,7 +146,7 @@ export const routes = {
 export default {
   async fetch(request, env) {
     env = { ORIGIN: 'https://ezlipe.github.io', ...env };
-    const headers = { 'access-control-allow-origin': env.ORIGIN, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST', vary: 'origin' };
+    const headers = { 'access-control-allow-origin': env.ORIGIN, 'access-control-allow-headers': 'authorization, content-type, x-firebase-appcheck', 'access-control-allow-methods': 'POST', vary: 'origin' };
     const reply = (data, status = 200) => Response.json(data, { status, headers });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     const route = new URL(request.url).pathname.slice(1);

@@ -71,3 +71,15 @@ assert.equal((await call('account', {}))[1].connected, false);
 await call('disconnect', {});
 assert.equal(kv.size, 0);
 console.log('ok');
+
+// App Check: a verificação que veio do site segue junto para o Firestore
+{
+  const seen = [], real = globalThis.fetch;
+  globalThis.fetch = (url, o = {}) => { if (String(url).includes('firestore')) seen.push(o.headers['x-firebase-appcheck']); return real(url, o); };
+  await app.fetch(new Request('https://w/print', { method: 'POST', headers: { origin: 'https://ezlipe.github.io', authorization: 'Bearer x', 'x-firebase-appcheck': 'ac' }, body: JSON.stringify({ ids: ['o1'] }) }), env);
+  assert.ok(seen.length && seen.every(x => x === 'ac'), 'App Check não repassado');
+  globalThis.fetch = real;
+  const pre = await app.fetch(new Request('https://w/print', { method: 'OPTIONS' }), env);
+  assert.match(pre.headers.get('access-control-allow-headers'), /x-firebase-appcheck/);
+}
+console.log('app check ok');

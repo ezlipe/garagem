@@ -34,9 +34,19 @@ const mine = () => fs.collection('users').doc(user.uid);
 const listings = () => fs.collection('listings');
 // chave da leitura por IA: fica na conta, só o dono lê. Vai direto ao servidor (REST) porque o
 // Firestore do site guarda no navegador tudo o que lê (modo offline).
+async function appToken() { return window.APPCHECK_KEY ? { 'X-Firebase-AppCheck': (await firebase.appCheck().getToken()).token } : {}; }
+// sair: o Firebase guarda no navegador uma cópia dos dados da conta; ela é apagada na recarga
+const markWipe = () => { try { localStorage.setItem('wipe', '1'); } catch {} };
+async function logOut() {
+  const sent = await Promise.race([fs.waitForPendingWrites().then(() => true, () => false), new Promise(r => setTimeout(r, 4000, false))]);
+  if (!sent && !confirm('Há alterações que ainda não foram enviadas (sem internet?). Se sair agora, elas se perdem. Sair mesmo assim?')) return;
+  markWipe();
+  await firebase.auth().signOut();
+  location.reload();
+}
 async function aiRest(init = {}) {
   const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/users/${user.uid}/settings/ia`;
-  const res = await fetch(url, { ...init, cache: 'no-store', headers: { authorization: 'Bearer ' + await user.getIdToken() } });
+  const res = await fetch(url, { ...init, cache: 'no-store', headers: { authorization: 'Bearer ' + await user.getIdToken(), ...await appToken() } });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('chave de IA: ' + res.status);
   const f = (await res.json()).fields || {};
@@ -141,7 +151,7 @@ const WAYS = { pac: 'PAC', sedex: 'SEDEX', mini: 'Mini Envios', jadlog: 'Jadlog'
 const quotes = new Map();
 async function frete(route, body) {
   const headers = { 'content-type': 'application/json' };
-  if (user) headers.authorization = 'Bearer ' + await user.getIdToken();
+  if (user) Object.assign(headers, { authorization: 'Bearer ' + await user.getIdToken() }, await appToken());
   const res = await fetch(`${window.FRETE_URL}/${route}`, { method: 'POST', headers, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'O servidor de frete não respondeu.');
@@ -426,11 +436,16 @@ function importOld() {
   };
 }
 
-function startCloud() {
+async function startCloud() {
   if (!window.firebase || !window.FIREBASE_CONFIG?.apiKey) return;
   firebase.initializeApp(FIREBASE_CONFIG);
-  fs = firebase.firestore();
-  fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  // só o seu site fala com o banco (o bloqueio é ligado no console do Firebase)
+  if (window.APPCHECK_KEY) firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(APPCHECK_KEY), true);
+  const db = firebase.firestore();
+  // depois de sair: apaga a cópia local antes de qualquer uso do banco (com outra aba aberta, fica para a próxima)
+  if (pref('wipe')) await db.clearPersistence().then(() => localStorage.removeItem('wipe')).catch(e => console.warn(e));
+  db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  fs = db;
   firebase.auth().onAuthStateChanged(async u => {
     unsub.forEach(f => f()); unsub = [];
     user = u; role = ''; profile = null; cad = null; cep = ''; orders = []; sf = null; sfFor = ''; ai = { key: '', model: '' }; own = new Map(); wish = new Set(); photos = new Map(); sales = [];
@@ -1152,6 +1167,7 @@ async function erase() {
   await last.commit();
   if (cad?.doc) await fs.collection('documentos').doc(cad.doc).delete().catch(e => console.error(e)); // libera o CPF/CNPJ
   await user.delete();
+  markWipe();
   say('Conta excluída.');
 }
 
@@ -1163,7 +1179,7 @@ document.addEventListener('click', async e => {
   else if (s === 'sec') openSection(id);
   else if (s === 'secback') closeSection();
   else if (s === 'gosf') { wanted = 'sf'; go('editar-perfil'); }
-  else if (s === 'logout') firebase.auth().signOut();
+  else if (s === 'logout') logOut().catch(failed);
   else if (s === 'sell') sellForm(handle, +i);
   else if (s === 'ad') openAd(id);
   else if (s === 'photos') openPhotos(id);

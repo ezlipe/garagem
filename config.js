@@ -7,5 +7,8 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "676404574505",
   appId: "1:676404574505:web:430e34061cf9740eba9f38"
 };
+// App Check: chave DO SITE (pública) do reCAPTCHA Enterprise. Vazio = desligado.
+// Antes de preencher, publique no Cloudflare o worker/frete.js atual.
+window.APPCHECK_KEY = '';
 // Endereço do servidor de frete (worker/frete.js). Vazio = frete simulado.
 window.FRETE_URL = 'https://g164-frete.felipe-farias97.workers.dev';
