@@ -114,7 +114,7 @@ nav a[aria-current=page]{color:var(--brand)}
 .split{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;align-items:start;border:0;padding:0;margin:0;min-width:0}
 .fhead h3{margin:0;padding:0;border:0}.fhead p{margin:6px 0 0;max-width:60ch}.fields{display:grid;gap:14px;max-width:560px;min-width:0;align-content:start}.fields>*{min-width:0}.fields .row,.fields p{margin:0}
 .cityuf{display:grid;grid-template-columns:minmax(0,1fr) 5.500em;gap:8px}.phone:has([name=ddd]){max-width:360px}
-.stack input[name=cep],.stack input[name=birth]{max-width:220px}.stack input[name=doc],.fields .seg{max-width:320px}#code{max-width:560px}
+.stack input[name=cep],.stack input[name=birth]{max-width:220px}.stack input[name=doc],.fields .seg{max-width:320px}#code{max-width:560px}.actions [data-s=sell]~[data-act=share]{grid-column:1/-1}#sell{scroll-margin-top:90px}.modehint{margin:0 0 14px;max-width:60ch}
 .admin .split+.split{border-top:1px solid var(--line);padding-top:24px;margin-top:24px}
 @media(min-width:1100px){.split{grid-template-columns:260px minmax(0,560px);gap:48px}}
 .uf{display:grid;grid-template-columns:auto 6em;gap:8px;align-items:center;justify-content:start}
@@ -264,7 +264,7 @@ const money=v=>{v=String(v).trim().replace(/[^\d.,]/g,'');if(!v)return null;if(v
 const day=d=>new Date(d).toLocaleDateString('pt-BR');
 const base=c=>{const t=norm(c);return TONE_RE.filter(([,re])=>re.test(t)).map(([k])=>k)};
 console.assert(base('Metalflake Teal')+''==='turquoise'&&base('Tan')+''==='beige'&&base('Weathered Grey')+''==='gray'&&base('Burgundy & black')+''==='red,black'&&base('Titanium')+''===''&&base('Smoke tint')+''==='clear'&&base('Clearcoat ZAMAC')+''==='zamac'&&base('Schwarz')+''==='black');
-let cat=[],byId=new Map(),own=new Map(),sales=[],photos=new Map(),wish=new Set(),lastPhoto=null,version='',tab='cat',page=1,store=false,found=null,scans=[],shown=[];
+let cat=[],byId=new Map(),own=new Map(),sales=[],photos=new Map(),wish=new Set(),lastPhoto=null,version='',tab='cat',page=1,store=false,selling=false,found=null,scans=[],shown=[];
 const flt={q:''};const FKEYS=['line','year','lot','type','series','designer','own','color'];
 const noFilters=()=>{for(const k of FKEYS)flt[k]=[];flt.q=''};noFilters();
 const PER=[10,25,50,100,250];let perPage=50;let sort='',asks=null,det=null;
@@ -449,8 +449,9 @@ function listView(){
 
 const aiBox=()=>`<form id="ai" class="stack"><label>Chave da API<input id="key" type="password" autocomplete="off" value="${esc(pref('key'))}"></label><label>Modelo<input id="model" value="${esc(pref('model')||'gemini-flash-latest')}"></label></form>`;
 
-function scanView(){$('#view').innerHTML=`<div><h2>Escanear</h2>${anon()?'':`<div class="row"><button data-mode="0" aria-pressed="${!store}">Adicionar</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button></div>`}
-  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo.${anon()?'':' Miniatura solta é reconhecida melhor com a leitura por IA, que você ativa em <a data-link href="editar-perfil">Editar perfil</a>.'}</p>
+const SCANHINT=['As miniaturas lidas vão para uma lista abaixo. No fim, adicione todas à sua coleção de uma vez.','Mostra se você já tem a miniatura, para não comprar repetida. Nada entra na coleção sem você pedir.','Quando a miniatura é reconhecida, o anúncio dela abre em seguida. Se ainda não estiver na sua coleção, entra automaticamente.'];
+function scanView(){$('#view').innerHTML=`<div><h2>Escanear</h2>${anon()?'':`<div class="row"><button data-mode="0" aria-pressed="${!store&&!selling}">Adicionar à coleção</button><button data-mode="1" aria-pressed="${store}">Estou na loja</button><button data-mode="2" aria-pressed="${selling}">Anunciar</button></div><p class="modehint" aria-live="polite">${SCANHINT[selling?2:store?1:0]}</p>`}
+  <p class="mut">Fotografe o verso da cartela de perto, com o número (ex.: HYY35) legível e sem reflexo.${anon()||pref('key')?'':' Miniatura solta é reconhecida melhor com a leitura por IA, que você ativa em <a data-link href="editar-perfil">Editar perfil</a>.'}</p>
   <div class="row"><label class="btn pri">${icon('camera')}Tirar foto<input type="file" accept="image/*" capture="environment" id="cam" hidden></label><label class="btn">${icon('image')}Da galeria<input type="file" accept="image/*" id="gal" hidden></label></div>
   <form id="code" class="row"><input id="codein" placeholder="Número da cartela ou nome" aria-label="Número ou nome"><button style="flex:none" aria-label="Buscar" title="Buscar">${icon('search')}</button></form><div id="res"></div></div>`+(scans.length?shell():'');
   if(found)showFound();if(scans.length)results()}
@@ -462,7 +463,9 @@ function showFound(){const el=$('#res');if(!el)return;if(!found.length){el.inner
 const saveScans=()=>{try{localStorage.setItem('scans',JSON.stringify(scans))}catch{}};
 const addScan=k=>{scans.push({n:scans.reduce((m,x)=>Math.max(m,x.n),0)+1,k});saveScans()};
 // um resultado entra direto na lista; vários, a pessoa escolhe
-function scanned(list){found=list;if(list.length===1)addScan(docId(list[0][0]));if(tab!=='scan')return;page=1;scanView();$('#res').scrollIntoView({block:'start'})}
+function scanned(list){found=list;if(list.length===1){if(selling&&tab==='scan')return sellNow(docId(list[0][0]));addScan(docId(list[0][0]))}if(tab!=='scan')return;page=1;scanView();$('#res').scrollIntoView({block:'start'})}
+// usa uma unidade ainda sem anúncio; se não houver, a miniatura em mãos entra na coleção
+function sellNow(k){if(!need())return;let i=units(k).findIndex(u=>!u.l);if(i<0){if(!add(k))return;i=units(k).length-1}found=null;go(k);sellForm(k,i)}
 function bulk(kind){if(!need())return;const keys=shown.map(r=>docId(r[0]));
   if(kind==='wish'){const n=[...new Set(keys)].filter(k=>!wish.has(k)&&change(k,()=>wish.add(k))).length;results();say(n?plural(n,'miniatura entrou','miniaturas entraram')+' na lista de desejos.':'Todas já estavam na lista de desejos.');return}
   const dup=keys.filter(k=>units(k).length).length;
@@ -514,13 +517,13 @@ function csv(){const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;retu
   for(const v of sales){const r=byId.get(v.key)||[];rows.push(['Vendido',v.name,r[F.year],r[F.series],r[F.color],r[F.toy],num(v.paid),num(v.price),day(v.date)])}
   download('hotwheels.csv','\ufeff'+rows.map(l=>l.map(cell).join(';')).join('\n'),'text/csv')}
 const recent=()=>{try{const l=JSON.parse(localStorage.getItem('recent'));return Array.isArray(l)?l:[]}catch{return []}};
-function carView(key){const r=byId.get(key),u_=units(key);
+function carView(key){const r=byId.get(key),u_=units(key),free=u_.findIndex(u=>!u.l);
   try{localStorage.setItem('recent',JSON.stringify([key,...recent().filter(k=>k!==key)].slice(0,12)))}catch{}
   const rows=[['Ano',r[F.year]],['Categoria',LINES[r[F.line]]],['Série',r[F.series]],['Nº na série',r[F.sno]],['Nº no ano',r[F.col]],['Cor',r[F.color]],['Código',r[F.toy]],['Designer',r[F.designer]],['Raridade',badge(r)]].filter(x=>x[1]);
   $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="carcols"><div class="media"><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}</div><div class="info"><h2>${esc(r[F.name])} ${first(r)}</h2>
   <button id="buyjump" class="buy" data-act="tooffers" hidden></button>
-  <div class="actions"><button class="pri" data-act="add">${icon('add')}${u_.length?'Adicionar outra':'Adicionar à coleção'}</button><button data-act="wish" aria-pressed="${wish.has(key)}">${icon('heart')}${wish.has(key)?'Nos desejos':'Lista de desejos'}</button><button data-act="share">${icon('share')}Compartilhar</button></div>
-  ${u_.length?`<div class="owned"><p class="has"><b>${u_.length===1?'Você tem 1 na garagem':`Você tem ${u_.length} na garagem`}</b></p>`+u_.map((u,i)=>`<div class="unit"><label>Pago (R$)<input inputmode="decimal" data-paid="${i}" placeholder="opcional" value="${u.p==null?'':String(u.p).replace('.',',')}"></label><button data-s="sell" data-i="${i}">${u.l?'Ver anúncio':'Anunciar'}</button><button data-sell="${i}">Marcar como vendida</button><button data-del="${i}" aria-label="Remover unidade ${i+1} da garagem" title="Remover">${icon('trash')}</button></div>`).join('')+'</div>':''}
+  <div class="actions">${free<0?'':`<button class="pri" data-s="sell" data-i="${free}">${icon('tag')}Criar anúncio</button>`}<button ${free<0?'class="pri" ':''}data-act="add">${icon('add')}${u_.length?'Adicionar outra':'Adicionar à coleção'}</button><button data-act="wish" aria-pressed="${wish.has(key)}">${icon('heart')}${wish.has(key)?'Nos desejos':'Lista de desejos'}</button><button data-act="share">${icon('share')}Compartilhar</button></div>
+  ${u_.length?`<div class="owned"><p class="has"><b>${u_.length===1?'Você tem 1 na garagem':`Você tem ${u_.length} na garagem`}</b></p>`+u_.map((u,i)=>`<div class="unit"><label>Pago (R$)<input inputmode="decimal" data-paid="${i}" placeholder="opcional" value="${u.p==null?'':String(u.p).replace('.',',')}"></label>${u.l||u_.length>1?`<button data-s="sell" data-i="${i}">${u.l?'Ver anúncio':'Anunciar'}</button>`:''}<button data-sell="${i}">Marcar como vendida</button><button data-del="${i}" aria-label="Remover unidade ${i+1} da garagem" title="Remover">${icon('trash')}</button></div>`).join('')+'</div>':''}
   <div id="sell"></div>${can.photo()?`<div class="row"><label class="btn">${icon('camera')}${photos.has(key)?'Trocar foto':'Usar minha foto'}<input type="file" accept="image/*" id="own" hidden></label></div>`:''}
   <h3>Ficha técnica</h3><dl id="specs">${rows.map(x=>`<dt>${x[0]}</dt><dd>${x[0]==='Cor'?dot(r)+' '+esc(corPt(x[1])):esc(x[1])}</dd>`).join('')}</dl><div id="about"></div></div></div>
   <h3 id="forsale">À venda</h3><div id="offers"><p class="mut">Carregando…</p></div><h3>Histórico de preços de venda</h3><div id="hist"><p class="mut">Carregando…</p></div></div>`;
@@ -562,7 +565,7 @@ function soldView(){if(anon()){$('#view').innerHTML=empty('Suas vendas ficam na 
 const anon=()=>!!fs&&!user;
 let spare=null,onScan=false;
 function render(){if((tab==='scan')!==onScan){onScan=!onScan;const t={...flt};if(spare)Object.assign(flt,spare);else noFilters();spare=t}document.body.classList.toggle('anon',anon());$('#anonbar').hidden=!(anon()&&authReady)||['gar','sold','edit','admin','orders'].includes(tab);
-  $('#anonbar p').innerHTML=tab==='scan'?'Você está deslogado. Pode identificar miniaturas à vontade. Para guardar na coleção ou vender, faça login.':'Você está deslogado. Sem login dá para <a data-link href="escanear">identificar uma miniatura</a>. Para adicionar à coleção ou vender, entre.';if(anon()){store=false;flt.own=[]}pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'G164';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
+  $('#anonbar p').innerHTML=tab==='scan'?'Você está deslogado. Pode identificar miniaturas à vontade. Para guardar na coleção ou vender, faça login.':'Você está deslogado. Sem login dá para <a data-link href="escanear">identificar uma miniatura</a>. Para adicionar à coleção ou vender, entre.';if(anon()){store=selling=false;flt.own=[]}pagerIO.disconnect();$('#float').innerHTML='';$('#float').hidden=true;document.title=(tab==='user'?'@'+handle+' · ':tab==='car'?byId.get(handle)[F.name]+' · ':'')+'G164';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
   $('#hq').value=tab==='cat'?flt.q:'';
   tab==='home'?homeView():tab==='scan'?scanView():tab==='sold'?soldView():tab==='market'?marketView():tab==='edit'?editView():tab==='admin'?adminView():tab==='user'?userView(handle):tab==='car'?carView(handle):tab==='cart'?cartView():tab==='orders'?ordersView():listView()}
 
@@ -587,10 +590,10 @@ document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed==
   else if(t.dataset.lot){noFilters();flt.lot=[t.dataset.lot];sort='';go('catalogo')}
   else if(a==='clearf'){noFilters();$(tab==='cat'?'#hq':'#q').value='';page=1;results()}
   else if(t.dataset.unfilter){const k=t.dataset.unfilter;flt[k]=flt[k].filter(v=>v!==t.dataset.val);page=1;results()}
-  else if(t.dataset.mode){store=t.dataset.mode==='1';scanView()}
+  else if(t.dataset.mode){store=t.dataset.mode==='1';selling=t.dataset.mode==='2';scanView()}
   else if(a==='clear'){if(!confirm('Limpar a lista de miniaturas escaneadas?'))return;scans=[];saveScans();found=lastPhoto=null;scanView()}
   else if(t.dataset.scanrm){scans=scans.filter(x=>x.n!==+t.dataset.scanrm);saveScans();found=null;scanView()}
-  else if(t.dataset.pick){addScan(t.dataset.pick);found=[byId.get(t.dataset.pick)];scanView()}
+  else if(t.dataset.pick){if(selling)return sellNow(t.dataset.pick);addScan(t.dataset.pick);found=[byId.get(t.dataset.pick)];scanView()}
   else if(t.dataset.bulk)bulk(t.dataset.bulk);
   else if(a==='close')d.close();
   else if(a==='add'){t.disabled=true;if(add(k)){say('Adicionado à coleção.');render()}}
