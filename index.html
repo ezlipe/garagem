@@ -43,7 +43,7 @@ a.open:hover .th,button.open:hover .th{border-color:var(--mut)}
 .acts{position:absolute;top:6px;right:6px;display:flex;gap:6px}
 .acts button{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(20,20,35,.18)}
 .acts button[aria-pressed=true]{background:#fff;border-color:var(--brand);color:var(--brand)}.acts button[aria-pressed=true] .ic{fill:currentColor}
-.ic.gar,.acts button[aria-pressed=true] .ic.gar{width:26px;height:26px;fill:none}.ic.gar text{fill:currentColor;stroke:none;font-size:10px;font-weight:800}button:not(.pri) .ic.gar{color:var(--brand)}
+.ic.gar,.acts button[aria-pressed=true] .ic.gar{width:26px;height:26px;fill:none}.ic.gar text{fill:currentColor;stroke:none;font-size:10px;font-weight:800}button:not(.pri) .ic.gar{color:var(--brand)}[data-quick=own] .ic{width:26px;height:26px}[data-quick=sell] .ic{transform:translate(.7px,.7px)}
 .tag{display:inline-block;margin:4px 4px 0 0;background:#e0f1f5;color:#00566e;border-radius:4px;padding:0 6px;font-size:.75rem;font-weight:700}
 .price{display:block;font-weight:800;font-size:1.1rem;white-space:nowrap;padding:4px 2px 0}
 .choose{align-items:stretch}.choose .item{display:flex;flex-direction:column}.choose .open{flex:1}.choose [data-pick]{margin-top:8px}[data-view=list] .choose .item{flex-direction:row}
@@ -154,7 +154,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}dt{color:var(--mut)}
 .back{padding-left:0;margin-bottom:4px}
 .buy{width:100%;margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:12px 16px;border:0;border-radius:12px;background:var(--brand);color:#fff}.buy[hidden]{display:none}.buy small{display:block;font-weight:400;color:#fff}.buy b{font-size:1.6rem;white-space:nowrap}.buy em{font-style:normal;font-weight:800;white-space:nowrap}
 .owned{border:1px solid var(--line);border-radius:12px;padding:4px 12px 8px;margin:8px 0}.owned p{margin:8px 0}
-.unit{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}.unit label{flex:1 1 100px;min-width:0;display:grid;font-size:.8rem;color:var(--mut)}.unit input{width:100%;min-width:0;color:var(--fg);font-size:1rem}
+.unit{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}.unit>b{flex-basis:100%;font-size:.85rem}.unit label{flex:1 1 180px;min-width:0;display:grid;font-size:.8rem;color:var(--mut)}.unit input{width:100%;min-width:0;color:var(--fg);font-size:1rem}
 .offer{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center;padding:14px 0}.offer .sname{min-width:0;overflow-wrap:anywhere}.offer .cnd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;overflow-wrap:anywhere;min-width:0}.offer .tag{margin:0}.obtns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.obtns>small{margin-right:auto}
 .cart{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.cart>*{min-width:0}.cepline button{flex:none}.pri[aria-pressed=true]{background:#fff;color:var(--brand);border-color:var(--brand)}.cepbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px}.cepbox p{margin:8px 0 0;font-size:.85rem}.cepbox label{font-weight:700;font-size:.9rem}.cepline{display:flex;gap:8px;margin-top:4px}.cepline input{flex:1;min-width:0}
 #ofcond,#ofsort{flex:1 1 180px}
@@ -272,7 +272,7 @@ const flt={q:''};const FKEYS=['line','year','lot','type','series','designer','ow
 const noFilters=()=>{for(const k of FKEYS)flt[k]=[];flt.q=''};noFilters();
 const PER=[10,25,50,100,250];let perPage=50;let sort='',asks=null,det=null;
 const IC={user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.500 4-6 8-6s7 1.500 8 6"/>',idcard:'<path d="M3 5h18v14H3z"/><circle cx="8.500" cy="11" r="2"/><path d="M5.500 16c.500-2 5.500-2 6 0M14 10h4M14 14h4"/>',pin:'<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/>',truck:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.800"/><circle cx="17" cy="18" r="1.800"/>',spark:'<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>',next:'<path d="m9 5 7 7-7 7"/>',image:'<path d="M3 5h18v14H3z"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/>',box:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/><circle cx="12" cy="12" r="7"/>',filter:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',back:'<path d="m15 5-7 7 7 7"/>',cart:'<path d="M3 4h2l2.500 11h10l2.500-8H6.200"/><circle cx="9" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
-add:'<path d="M3 21V10l9-6 9 6v11"/><path d="M12 10.500v8M8 14.500h8"/>',
+add:'<path d="M4.500 17.500V9L12 4l7.500 5v8.500"/><path d="M12 9.500v6M9 12.500h6"/>',
 share:'<circle cx="6" cy="12" r="2.500"/><circle cx="17" cy="6" r="2.500"/><circle cx="17" cy="18" r="2.500"/><path d="m8.300 10.800 6.400-3.600M8.300 13.200l6.400 3.600"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
 car:'<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v2M18 16v2"/>',
@@ -541,7 +541,7 @@ function carView(key){const r=byId.get(key),u_=units(key),free=u_.findIndex(u=>!
   $('#view').innerHTML=`<div class="carpage"><button class="back quiet" data-act="back">${icon('back')}Voltar</button><div class="carcols"><div class="media"><div class="shot">${pic(r,800,'big')}</div>${r[F.shared]&&!photos.has(key)&&r[F.img]?'<p class="mut note">Foto ilustrativa: a wiki usa a mesma imagem em versões de cores diferentes. Confira a cor na ficha.</p>':''}</div><div class="info"><h2>${esc(r[F.name])} ${first(r)}</h2>
   <button id="buyjump" class="buy" data-act="tooffers" hidden></button>
   <div class="actions">${free<0?'':`<button class="pri" data-s="sell" data-i="${free}">${icon('tag')}Criar anúncio</button>`}<button ${free<0?'class="pri" ':''}data-act="add">${garage(u_.length)}${u_.length?'Adicionar outra':'Adicionar à coleção'}</button><button data-act="wish" aria-pressed="${wish.has(key)}">${icon('heart')}${wish.has(key)?'Nos desejos':'Lista de desejos'}</button><button data-act="share">${icon('share')}Compartilhar</button></div>
-  ${u_.length?`<div class="owned"><p class="has"><b>${u_.length===1?'Você tem 1 na garagem':`Você tem ${u_.length} na garagem`}</b></p>`+u_.map((u,i)=>`<div class="unit"><label>Pago (R$)<input inputmode="decimal" data-paid="${i}" placeholder="opcional" value="${u.p==null?'':String(u.p).replace('.',',')}"></label>${u.l||u_.length>1?`<button data-s="sell" data-i="${i}">${u.l?'Ver anúncio':'Anunciar'}</button>`:''}<button data-sell="${i}">Marcar como vendida</button><button data-del="${i}" aria-label="Remover unidade ${i+1} da garagem" title="Remover">${icon('trash')}</button></div>`).join('')+'</div>':''}
+  ${u_.length?`<div class="owned"><p class="has"><b>${u_.length===1?'Você tem 1 na garagem':`Você tem ${u_.length} na garagem`}</b></p>`+u_.map((u,i)=>`<div class="unit">${u_.length>1?`<b>Unidade ${i+1}</b>`:''}<label>Quanto você pagou (opcional)<input inputmode="decimal" data-paid="${i}" placeholder="R$ 0,00" value="${u.p==null?'':String(u.p).replace('.',',')}"></label>${u.l||u_.length>1?`<button data-s="sell" data-i="${i}">${u.l?'Ver anúncio':'Anunciar'}</button>`:''}<button data-del="${i}">${icon('trash')}Remover da coleção</button></div>`).join('')+'</div>':''}
   <div id="sell"></div>${can.photo()?`<div class="row"><label class="btn">${icon('camera')}${photos.has(key)?'Trocar foto':'Usar minha foto'}<input type="file" accept="image/*" id="own" hidden></label></div>`:''}
   <h3>Ficha técnica</h3><dl id="specs">${rows.map(x=>`<dt>${x[0]}</dt><dd>${x[0]==='Cor'?dot(r)+' '+esc(corPt(x[1])):esc(x[1])}</dd>`).join('')}</dl><div id="about"></div></div></div>
   <h3 id="forsale">À venda</h3><div id="offers"><p class="mut">Carregando…</p></div><h3>Histórico de preços de venda</h3><div id="hist"><p class="mut">Carregando…</p></div></div>`;
@@ -577,7 +577,7 @@ function soldView(){if(anon()){$('#view').innerHTML=empty('Suas vendas ficam na 
     chart=`<svg class="chart" viewBox="0 0 360 190" role="img" aria-label="Preço pago e preço de venda ao longo do tempo"><text x="4" y="24">${brl(max)}</text><text x="4" y="163">0</text>${line(s=>s.paid,'var(--mut)','stroke-dasharray="5 4"')}${line(s=>s.price,'var(--brand)','')}<text x="48" y="182">${day(l[0].date)}</text><text x="342" y="182" text-anchor="end">${day(l.at(-1).date)}</text></svg><p class="mut">Linha cheia: venda. Linha tracejada: pago.</p>`}
   $('#view').innerHTML=l.length?`<h2>Suas vendas</h2><div class="stats"><p>Vendido<b>${brl(sum(s=>s.price))}</b></p><p>Lucro onde há valor pago<b class="${gain<0?'hasnt':'has'}">${brl(gain)}${cost?` (${Math.round(gain/cost*100)}%)`:''}</b></p></div>${chart}`+
     l.reverse().map(s=>`<div class="sale"><b>${esc(s.name)}</b><small>${day(s.date)}. Pago ${brl(s.paid)}, vendido ${brl(s.price)}</small> ${s.paid!=null?`<span class="${s.price<s.paid?'hasnt':'has'}">${s.price<s.paid?'Desvalorizou':s.price>s.paid?'Valorizou':'Mesmo valor'} ${s.paid?Math.round((s.price-s.paid)/s.paid*100)+'%':''}</span>`:''}<br><button data-undo="${esc(s.id)}">Desfazer venda</button></div>`).join('')
-    :empty('Nenhuma venda ainda','Abra uma miniatura da sua garagem e toque em Marcar como vendida. Aqui aparecem seus lucros e o histórico.','<a class="btn pri" data-link href="garagem">Ir para a garagem</a>')}
+    :empty('Nenhuma venda ainda','Quando você registrar o envio de um pedido, a venda aparece aqui com o lucro e o histórico.','<a class="btn pri" data-link href="garagem">Ir para a garagem</a>')}
 
 // deslogado: sem recursos de coleção (as regras do Firestore já barram a escrita; aqui é só a tela)
 const anon=()=>!!fs&&!user;
@@ -622,17 +622,12 @@ document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed==
   else if(a==='csv')csv();
   else if(a==='update'){t.disabled=true;say('Procurando novidades…');try{const before=new Set(byId.keys());await loadCatalog(true);render();say(`Catálogo ${version}: ${[...byId.keys()].filter(x=>!before.has(x)).length} lançamentos novos.`)}catch{say('Não consegui atualizar. Confira a internet.');t.disabled=false}}
   else if(t.dataset.del){if(busyAd(units(k)[+t.dataset.del]?.l))return busyMsg();if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Confirmar?';return}const u=[...units(k)],[gone]=u.splice(+t.dataset.del,1);if(change(k,()=>setUnits(k,u),b=>gone.l&&dropListing(b,gone.l))){render()}}
-  else if(t.dataset.sell){$('#sell').innerHTML=`<form class="row" data-unit="${+t.dataset.sell}" id="sf"><input id="price" inputmode="decimal" required placeholder="Vendido por R$" aria-label="Preço de venda"><select id="cond" aria-label="Estado da miniatura">${condOptions()}</select><button class="pri">Confirmar venda</button></form><label><input type="checkbox" id="pub" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>`;$('#price').focus()}
   else if(t.dataset.undo){const sl=sales.find(x=>x.id===t.dataset.undo);t.disabled=true;
     if(change(sl.key,()=>{setUnits(sl.key,[...units(sl.key),{p:sl.paid,d:Date.now()}]);sales=sales.filter(x=>x!==sl)},b=>{b.delete(mine().collection('sales').doc(sl.id));if(sl.h)b.delete(fs.collection('history').doc(sl.id))}))soldView()}
 });
 document.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.id;
   if(id==='code'){const v=$('#codein').value.trim();if(!v)return;lastPhoto=null;foundQ=v;scanned(typed(v))}
-  if(id==='ai')return;
-  if(id==='sf'){const k=handle,i=+e.target.dataset.unit,price=money($('#price').value);if(price==null){say('Digite o preço, por exemplo 25,00.');return}
-    if(busyAd(units(k)[i]?.l))return busyMsg();
-    const u=[...units(k)],cond=$('#cond').value,s={id:fs.collection('history').doc().id,key:k,name:byId.get(k)?.[F.name]||k,paid:u[i].p,price,date:Date.now(),cond,h:$('#pub').checked&&price>0&&price<1000000};const [gone]=u.splice(i,1);
-    if(change(k,()=>{setUnits(k,u);sales=[...sales,s]},b=>{b.set(mine().collection('sales').doc(s.id),s);if(s.h)publish(b,s);if(gone.l)dropListing(b,gone.l)})){render();say('Venda registrada na aba Vendidos.')}}});
+  if(id==='ai')return;});
 document.addEventListener('change',async e=>{const t=e.target,file=t.files?.[0],k=handle;
   if(t.dataset.paid){const u=units(k).map(x=>({...x}));u[+t.dataset.paid].p=money(t.value);if(change(k,()=>setUnits(k,u)))say('Valor salvo.')}
   else if((t.id==='cam'||t.id==='gal')&&file){t.value='';found=null;readPhoto(file)}

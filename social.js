@@ -612,7 +612,6 @@ async function openAd(id) {
       <p class="price">${brl(Number(l.price))}</p><p><span class="tag">${esc(l.cond)}</span> ${esc(l.note)}</p>${own_ ? '' : l.reserved ? '<p class="tag">Já foi pedido</p>' : `<div class="row">${cartButton(id, 'pri')}</div>`}${picCount(l) ? `<div class="row"><button data-s="photos" data-id="${esc(id)}">${icon('image')}Ver fotos (${picCount(l)})</button></div>` : ''}${byId.has(l.key) ? `<p><a data-link href="${esc(l.key)}">Ver ficha e outros anúncios desta miniatura</a></p>` : ''}<div class="seller">${avatar(p.photo)}<div><b>${esc(p.name || 'Vendedor')}</b><small>${flag(p.city)}${esc(p.city)}</small></div></div>` +
       (own_ && l.reserved ? `<p>Este anúncio tem um pedido. <a data-link href="pedidos">Ver pedidos</a></p>`
       : own_ ? `<form id="priceform" class="row" data-id="${esc(id)}"><input name="price" inputmode="decimal" aria-label="Novo preço" value="${esc(String(l.price).replace('.', ','))}"><button>Mudar preço</button></form>
-        <form id="soldform" class="row" data-id="${esc(id)}" data-k="${esc(l.key)}" data-cond="${esc(l.cond)}"><input name="price" inputmode="decimal" aria-label="Valor da venda" value="${esc(String(l.price).replace('.', ','))}"><button class="pri">Marcar como vendida</button></form><label><input type="checkbox" id="pubad" checked style="min-height:0"> Contar no histórico público de preços (sem seu nome)</label>
         <div class="row"><label class="btn">${icon('camera')}Trocar fotos<input type="file" accept="image/*" multiple id="repics" data-id="${esc(id)}" hidden></label><button data-s="unlist" data-id="${esc(id)}" data-k="${esc(l.key)}">Remover anúncio</button></div>`
       : `<div class="row">${NAME.test(p.username) ? `<a class="btn" data-link href="${esc(p.username)}">Ver perfil</a>` : ''}</div><button class="quiet" data-s="report" data-id="${esc(id)}">${icon('flag')}Denunciar anúncio</button>${can.moderate() ? `<div class="row"><button data-s="modremove" data-id="${esc(id)}">Remover anúncio (moderação)</button></div>` : ''}`) + '</div>', 'ad');
   } catch (e) { console.error(e); say('Não consegui abrir o anúncio.'); }
@@ -1238,7 +1237,7 @@ document.addEventListener('click', async e => {
 });
 
 document.addEventListener('submit', async e => {
-  const f = e.target; if (!['pf', 'adform', 'priceform', 'soldform', 'roleform'].includes(f.id)) return;
+  const f = e.target; if (!['pf', 'adform', 'priceform', 'roleform'].includes(f.id)) return;
   e.preventDefault(); if (!need()) return;
   if (f.id === 'roleform') {
     const email = f.email.value.trim().toLowerCase(), level = f.level.value;
@@ -1258,12 +1257,7 @@ document.addEventListener('submit', async e => {
     if (change(k, () => setUnits(k, list), b => { b.set(ref, ad); picks.forEach((x, n) => b.set(photosOf(ref.id).doc(String(n)), { img: x.full })); })) { picks = []; $('#dlg').close(); render(); say('Anúncio publicado.'); }
   } else if (f.id === 'priceform') {
     listings().doc(f.dataset.id).update({ price }).then(() => { $('#dlg').close(); render(); say('Preço alterado.'); }, failed);
-  } else {
-    const { id, k } = f.dataset, list = units(k).map(x => ({ ...x })), n = list.findIndex(x => x.l === id);
-    if (n < 0) return say('Esta miniatura não está mais na sua garagem. Remova o anúncio.');
-    const [gone] = list.splice(n, 1);
-    const sale = { id: fs.collection('history').doc().id, key: k, name: byId.get(k)?.[F.name] || k, paid: gone.p, price, date: now(), cond: f.dataset.cond, h: $('#pubad').checked && price < 1000000 };
-    if (change(k, () => { setUnits(k, list); sales = [...sales, sale]; }, b => { b.set(mine().collection('sales').doc(sale.id), sale); if (sale.h) publish(b, sale); dropListing(b, id); })) { $('#dlg').close(); render(); say('Venda registrada.'); }
+
   }
 });
 document.addEventListener('input', e => { if (e.target.name === 'city' && e.target.form?.id === 'pf') suggest(e.target); });
