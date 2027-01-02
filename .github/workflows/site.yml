@@ -33,7 +33,7 @@ jobs:
       - run: python3 build.py
       # o número da versão no endereço dos scripts impede o navegador de usar o arquivo antigo
       - run: sed -i -E "s#src=\"(config|social)\.js\"#src=\"\1.js?v=${GITHUB_SHA::7}\"#" index.html && grep -q "social.js?v=" index.html
-      - run: mkdir site && cp index.html config.js social.js sw.js manifest.json icon-*.png catalog.json details.json site/ && cp index.html site/404.html
+      - run: mkdir site && cp index.html config.js social.js sw.js manifest.json icon-*.png icon.svg catalog.json details.json site/ && cp index.html site/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
