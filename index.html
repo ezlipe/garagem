@@ -324,7 +324,7 @@ const dot=r=>{const c=base(r[F.color]||'')[0];return c?`<i class="dot" style="ba
 const meta=r=>`<span class="meta">${[r[F.year],LINES[r[F.line]]].filter(Boolean).map(v=>`<span>${esc(v)}</span>`).join('')}</span><span class="meta">${r[F.color]?`<span>${dot(r)}${esc(corPt(r[F.color]))}</span>`:''}${r[F.toy]?`<span class="code">${esc(r[F.toy])}</span>`:''}</span>`;
 const quick=k=>`<div class="acts">${quickButtons(k)}</div>`;
 const quickButtons=k=>`<button data-quick="wish" data-car="${esc(k)}" aria-pressed="${wish.has(k)}" aria-label="Lista de desejos" title="Lista de desejos">${icon('heart')}</button><button data-quick="own" data-car="${esc(k)}" ${ownState(units(k).length)}>${garage(units(k).length)}</button>`;
-const garage=n=>n?`<svg class="ic gar" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V10l9-7 9 7v11z"/><text x="12" y="15" text-anchor="middle" dominant-baseline="central"${n>99?' style="font-size:7px"':''}>${n>99?'99+':n}</text></svg>`:icon('add');
+const garage=n=>n?`<svg class="ic gar" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.500V9.500l9-6 9 6v11"/><text x="12" y="17.3" text-anchor="middle"${n>99?' style="font-size:7px"':''}>${n>99?'99+':n}</text></svg>`:icon('add');
 const ownLabel=n=>n?`Na coleção: ${n}. Adicionar mais uma`:'Adicionar à coleção';
 const ownState=n=>`aria-pressed="${n>0}" aria-label="${ownLabel(n)}" title="${ownLabel(n)}"`;
 const item=(r,price)=>{const k=docId(r[0]);return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${badge(r)?`<span class="tag">${badge(r)}</span>`:''}${typeof price==='string'?`<span class="price">${price}</span>`:''}</span></a>${quick(k)}</div>`};
