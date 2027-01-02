@@ -490,9 +490,14 @@ function showMe() {
   const m = $('#me');
   m.innerHTML = user ? avatar(profile?.photo || user.photoURL) : 'Entrar';
   m.setAttribute('href', profile?.username || 'editar-perfil');
-  $('#gear').hidden = !can.moderate();
-  const o = $('#orderslink'), n = orders.filter(x => (x.seller === user?.uid && ['novo', 'aceito'].includes(x.status)) || (x.buyer === user?.uid && ['aceito', 'enviado'].includes(x.status))).length;
-  o.hidden = !user; $('#ordercount').textContent = n; $('#ordercount').hidden = !n;
+  m.setAttribute('aria-label', user ? 'Minha conta' : 'Perfil');
+  const n = user ? orders.filter(x => (x.seller === user.uid && ['novo', 'aceito'].includes(x.status)) || (x.buyer === user.uid && ['aceito', 'enviado'].includes(x.status))).length : 0;
+  $('#ordercount').textContent = n; $('#ordercount').hidden = !n;
+  const link = (href, ic, text, extra = '') => `<a data-link href="${esc(href)}">${icon(ic)}${text}${extra}</a>`;
+  $('#menu').innerHTML = user ? (profile?.username ? link(profile.username, 'user', 'Meu perfil') : '') + link('editar-perfil', 'pencil', 'Editar perfil')
+    + link('pedidos', 'box', 'Pedidos', n ? `<b>${n}</b>` : '') + (can.moderate() ? link('admin', 'shield', 'Administração') : '')
+    + `<hr><button class="out" data-s="logout">${icon('out')}Sair</button>` : '';
+  if (user) m.setAttribute('aria-expanded', !$('#menu').hidden); else { m.removeAttribute('aria-expanded'); $('#menu').hidden = true; }
 }
 
 /* ---------- mercado ---------- */
