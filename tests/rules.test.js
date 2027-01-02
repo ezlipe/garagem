@@ -195,9 +195,9 @@ test('foto de perfil e estado do anúncio', async () => {
 });
 
 test('o administrador pode repetir o CPF de outra conta, sem tomar o registro', async () => {
-  const b = writeBatch(as('dani'));
-  b.set(doc(as('dani'), 'users/dani/private/cadastro'), { doc: '999' });
-  b.set(doc(as('dani'), 'documentos/999'), { uid: 'dani' });
+  const dani = as('dani'), b = writeBatch(dani);
+  b.set(doc(dani, 'users/dani/private/cadastro'), { doc: '999' });
+  b.set(doc(dani, 'documentos/999'), { uid: 'dani' });
   await ok(b.commit());
   const chefe = mail('c', 'chefe@exemplo.com');
   await ok(setDoc(doc(chefe, 'users/c/private/cadastro'), { doc: '999' }));
