@@ -626,7 +626,7 @@ function drawProfile() {
   // só a aba aberta é paginada e desenhada
   const onShelf = !$('#shelf').hidden, shown = paginate(onShelf ? shelfAll : sale), shelfList = onShelf ? shown : [];
   $('#sale').innerHTML = onShelf ? '' : shown.map(adCard).join('') || `<p class="mut">${own_ ? 'Você não tem anúncios. <a data-link href="garagem">Abra uma miniatura da garagem</a> e toque em Anunciar.' : 'Nada à venda no momento.'}</p>`;
-  $('#shelf').innerHTML = shelfList.map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${byPrice ? `<span class="price"><small>a partir de</small>${brl(ask(r))}</span>` : ''}</span></a>${quick(k)}<span class="qty">${q}×</span></div>`; }).join('') || `<p class="mut">${byPrice && cars.length ? 'Nenhuma destas miniaturas está à venda.' : own_ ? 'Sua garagem está vazia.' : 'Nenhuma miniatura na coleção ainda.'}</p>`;
+  $('#shelf').innerHTML = shelfList.map(([r, q]) => { const k = docId(r[0]); return `<div class="item"><a class="open" data-link href="${esc(k)}">${thumbBox(r)}<span class="txt"><b>${esc(r[F.name])}</b>${meta(r)}${!own_ && q > 1 ? `<span class="meta"><span>${q} unidades</span></span>` : ''}${byPrice ? `<span class="price"><small>a partir de</small>${brl(ask(r))}</span>` : ''}</span></a>${quick(k)}</div>`; }).join('') || `<p class="mut">${byPrice && cars.length ? 'Nenhuma destas miniaturas está à venda.' : own_ ? 'Sua garagem está vazia.' : 'Nenhuma miniatura na coleção ainda.'}</p>`;
 }
 async function userView(name) {
   const here = () => tab === 'user' && handle === name;
