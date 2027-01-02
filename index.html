@@ -387,12 +387,14 @@ const inLot=(r,v)=>{const [y,l]=v.split(' ');return r[F.year]==y&&(r[F.lot]||'')
 const lotNames=()=>[...new Set(cat.flatMap(r=>r[F.lot]?[...r[F.lot]].map(l=>r[F.year]+' '+l):[]))].sort((a,b)=>b.slice(0,4)-a.slice(0,4)||a.localeCompare(b));
 function lotBox(l){const list=k=>l.filter(r=>r[F.type]===k).map(r=>`<a data-link href="${esc(docId(r[0]))}">${esc(r[F.name])}</a>`).join(', ')||'não informado';
   return `<dl class="lotbox"><dt>STH</dt><dd>${list('sth')}</dd><dt>TH</dt><dd>${list('th')}</dd></dl>`}
-function match(list=cat){const words=norm(flt.q).split(/\s+/).filter(Boolean).map(w=>[w,COLORS[w]||w]);
+// busca por texto, a mesma no catálogo e no Escanear: toda palavra precisa aparecer (nome, código, cor ou série)
+const textTest=q=>{const words=norm(q).split(/\s+/).filter(Boolean).map(w=>[w,COLORS[w]||w]);return r=>words.every(w=>w.some(x=>r.s.includes(x)))};
+function match(list=cat){const text=textTest(flt.q);
   return list.filter(r=>{const n=qty(r);
     const own_=flt.own,any=(k,f)=>!flt[k].length||flt[k].some(f); // dentro do filtro vale "ou"; entre filtros, "e"
     if(tab==='gar'&&!n)return false;
     if(own_.length&&!own_.some(v=>v==='y'?n:v==='n'?!n:v==='d'?n>1:wish.has(docId(r[0]))))return false;
-    return any('line',v=>r[F.line]===v)&&any('year',v=>String(r[F.year])===v)&&any('lot',v=>inLot(r,v))&&any('color',v=>base(r[F.color]).includes(v))&&any('type',v=>r[F.type]===v)&&any('series',v=>r[F.series]===v)&&any('designer',v=>norm(r[F.designer]).includes(norm(v)))&&words.every(w=>w.some(x=>r.s.includes(x)))})}
+    return any('line',v=>r[F.line]===v)&&any('year',v=>String(r[F.year])===v)&&any('lot',v=>inLot(r,v))&&any('color',v=>base(r[F.color]).includes(v))&&any('type',v=>r[F.type]===v)&&any('series',v=>r[F.series]===v)&&any('designer',v=>norm(r[F.designer]).includes(norm(v)))&&text(r)})}
 const opts=(list,sel,all)=>`<option value="">${all}</option>`+list.map(([v,t])=>`<option value="${esc(v)}" ${v==sel?'selected':''}>${esc(t)}</option>`).join('');
 const uniq=i=>[...new Set(cat.filter(r=>(!flt.line.length||flt.line.includes(r[F.line]))&&(!flt.year.length||flt.year.includes(String(r[F.year])))).map(r=>r[i]).filter(Boolean))];
 function results(){const byPrice=sort.startsWith('price');if(byPrice&&!asks){$('#list').innerHTML='<p>Carregando preços…</p>';loadAsks().then(()=>$('#list')&&results());return}
@@ -461,12 +463,12 @@ function scanView(){$('#view').innerHTML=`<div><h2>Escanear</h2>${anon()?'':`<di
 function showFound(){const el=$('#res');if(!el)return;if(!found.length){el.innerHTML='<p role="status">Não encontrei no catálogo. Tente outra foto mais de perto ou digite o código.</p>';return}
   const n=qty(found[0]),mine=found.filter(qty);
   el.innerHTML=(store&&!anon()?`<div class="verdict ${mine.length?'has':'hasnt'}">${found.length===1?(n?`Você já tem (${n})`:'Você não tem'):(mine.length?`Você tem ${mine.length} destas versões`:'Você não tem nenhuma destas')}</div>`:'')+
-  (found.length>1?`<p role="status">Qual destas é a sua? Toque em "É esta".</p><div class="cards choose">${found.map(r=>item(r).replace(/<\/div>$/,`<button class="pri rm" data-pick="${esc(docId(r[0]))}">É esta</button></div>`)).join('')}</div>`:
+  (found.length>1?`<p role="status">${found.length} encontradas. Qual é a sua? Toque em "É esta".</p><div class="cards choose">${found.slice(0,foundMax).map(r=>item(r).replace(/<\/div>$/,`<button class="pri rm" data-pick="${esc(docId(r[0]))}">É esta</button></div>`)).join('')}</div>${found.length>foundMax?`<div class="row"><button data-more>Mostrar mais (${found.length-foundMax})</button></div>`:''}`:
   `<p role="status">Entrou na lista: <b>${esc(found[0][F.name])}</b>.</p>`)}
 const saveScans=()=>keep('scans',JSON.stringify(scans));
 const addScan=k=>{scans.push({n:scans.reduce((m,x)=>Math.max(m,x.n),0)+1,k});saveScans()};
 // um resultado entra direto na lista; vários, a pessoa escolhe
-function scanned(list){found=list;if(list.length===1){if(selling&&tab==='scan')return sellNow(docId(list[0][0]));addScan(docId(list[0][0]))}if(tab!=='scan')return;page=1;scanView();$('#res').scrollIntoView({block:'start'})}
+function scanned(list){found=list;foundMax=24;if(list.length===1){if(selling&&tab==='scan')return sellNow(docId(list[0][0]));addScan(docId(list[0][0]))}if(tab!=='scan')return;page=1;scanView();$('#res').scrollIntoView({block:'start'})}
 // usa uma unidade ainda sem anúncio; se não houver, a miniatura em mãos entra na coleção
 function sellNow(k){if(!need())return;let i=units(k).findIndex(u=>!u.l);if(i<0){if(!add(k))return;i=units(k).length-1}found=null;go(k);sellForm(k,i)}
 function bulk(kind){if(!need())return;const keys=shown.map(r=>docId(r[0]));
@@ -486,6 +488,9 @@ function find(g){const code=norm(g.toy_no).split('-')[0].replace(/\W/g,'');
     scored.push([s,r])}
   scored.sort((a,b)=>b[0]-a[0]);
   const exact=scored.filter(x=>x[0]>=100);return (exact.length?exact:scored).slice(0,8).map(x=>x[1])}
+
+const typed=v=>{const l=cat.filter(textTest(v));return l.length?l:find({toy_no:v})};
+let foundMax=24;
 
 const pref=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
 // chave da leitura por IA: vem da conta e só existe em memória, nunca no navegador
@@ -604,6 +609,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed==
   else if(t.dataset.mode){store=t.dataset.mode==='1';selling=t.dataset.mode==='2';scanView()}
   else if(a==='clear'){if(!confirm('Limpar a lista de miniaturas escaneadas?'))return;scans=[];saveScans();found=lastPhoto=null;scanView()}
   else if(t.dataset.scanrm){scans=scans.filter(x=>x.n!==+t.dataset.scanrm);saveScans();found=null;scanView()}
+  else if(t.hasAttribute('data-more')){foundMax+=24;showFound()}
   else if(t.dataset.pick){if(selling)return sellNow(t.dataset.pick);addScan(t.dataset.pick);found=[byId.get(t.dataset.pick)];scanView()}
   else if(t.dataset.bulk)bulk(t.dataset.bulk);
   else if(a==='close')d.close();
@@ -618,7 +624,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='dlg'){if(pressed==
     if(change(sl.key,()=>{setUnits(sl.key,[...units(sl.key),{p:sl.paid,d:Date.now()}]);sales=sales.filter(x=>x!==sl)},b=>{b.delete(mine().collection('sales').doc(sl.id));if(sl.h)b.delete(fs.collection('history').doc(sl.id))}))soldView()}
 });
 document.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.id;
-  if(id==='code'){const v=$('#codein').value.trim();if(!v)return;lastPhoto=null;scanned(find(/^(?=.*\d)[a-z0-9-]{4,}$/i.test(v)?{toy_no:v}:{name:v}))}
+  if(id==='code'){const v=$('#codein').value.trim();if(!v)return;lastPhoto=null;scanned(typed(v))}
   if(id==='ai')return;
   if(id==='sf'){const k=handle,i=+e.target.dataset.unit,price=money($('#price').value);if(price==null){say('Digite o preço, por exemplo 25,00.');return}
     if(busyAd(units(k)[i]?.l))return busyMsg();
