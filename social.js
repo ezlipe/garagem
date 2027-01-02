@@ -34,7 +34,11 @@ const mine = () => fs.collection('users').doc(user.uid);
 const listings = () => fs.collection('listings');
 // chave da leitura por IA: fica na conta, só o dono lê. Vai direto ao servidor (REST) porque o
 // Firestore do site guarda no navegador tudo o que lê (modo offline).
-async function appToken() { return window.APPCHECK_KEY ? { 'X-Firebase-AppCheck': (await firebase.appCheck().getToken()).token } : {}; }
+// se a verificação falhar (bloqueador de anúncios, chave não registrada), segue sem ela; quem barra é o Firebase
+async function appToken() {
+  if (!window.APPCHECK_KEY) return {};
+  try { return { 'X-Firebase-AppCheck': (await firebase.appCheck().getToken()).token }; } catch (e) { console.warn(e); return {}; }
+}
 // sair: o Firebase guarda no navegador uma cópia dos dados da conta; ela é apagada na recarga
 const markWipe = () => { try { localStorage.setItem('wipe', '1'); } catch {} };
 async function logOut() {
@@ -440,7 +444,7 @@ async function startCloud() {
   if (!window.firebase || !window.FIREBASE_CONFIG?.apiKey) return;
   firebase.initializeApp(FIREBASE_CONFIG);
   // só o seu site fala com o banco (o bloqueio é ligado no console do Firebase)
-  if (window.APPCHECK_KEY) firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(APPCHECK_KEY), true);
+  if (window.APPCHECK_KEY) try { firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(APPCHECK_KEY), true); } catch (e) { console.warn(e); }
   const db = firebase.firestore();
   // depois de sair: apaga a cópia local antes de qualquer uso do banco (com outra aba aberta, fica para a próxima)
   if (pref('wipe')) await db.clearPersistence().then(() => localStorage.removeItem('wipe')).catch(e => console.warn(e));

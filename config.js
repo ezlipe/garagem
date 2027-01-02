@@ -9,6 +9,6 @@ window.FIREBASE_CONFIG = {
 };
 // App Check: chave DO SITE (pública) do reCAPTCHA Enterprise. Vazio = desligado.
 // Antes de preencher, publique no Cloudflare o worker/frete.js atual.
-window.APPCHECK_KEY = '';
+window.APPCHECK_KEY = '6LdyvlYuAAAAAB6_rZEjqctQ9Qgnz5A0PrW4wK3a';
 // Endereço do servidor de frete (worker/frete.js). Vazio = frete simulado.
 window.FRETE_URL = 'https://g164-frete.felipe-farias97.workers.dev';

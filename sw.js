@@ -4,7 +4,7 @@ self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || (url.origin !== location.origin && !url.href.startsWith('https://www.gstatic.com/firebasejs/'))) return;
-  e.respondWith(caches.open('garagem-v31').then(async c => {
+  e.respondWith(caches.open('garagem-v32').then(async c => {
     const net = async () => {
       // sempre confere no servidor: sem isso o navegador segura arquivos antigos por 10 minutos
       const res = await fetch(e.request, { cache: e.request.cache === 'reload' ? 'reload' : 'no-cache' });
