@@ -462,7 +462,7 @@ async function startCloud() {
       cad = (await mine().collection('private').doc('cadastro').get()).data() || null;
       cep ||= cad?.cep || '';
       // celular salvo antes, na área antiga: preenche o cadastro uma vez
-      if (docType(cad?.doc)) fs.collection('documentos').doc(cad.doc).set({ uid: u.uid }).catch(e => console.error(e));
+      if (docType(cad?.doc)) fs.collection('documentos').doc(cad.doc).set({ uid: u.uid }).catch(e => { if (role !== 'admin') console.error(e); }); // o admin pode repetir o de outra conta
       if (!cad?.phone) { const old = (await fs.collection('contacts').doc(u.uid).get()).data()?.whatsapp; if (old) cad = { ...cad, phone: old.slice(2) }; }
       loaded = true;
     } catch (e) { console.error(e); }
@@ -799,13 +799,16 @@ document.addEventListener('input', e => { const x = e.target.closest('#wiz form'
 // documentos/{número} diz de quem é cada CPF/CNPJ: as regras só deixam ler o próprio ou um que não existe
 const docRef = doc => fs.collection('documentos').doc(doc);
 async function docTaken(doc) {
+  if (role === 'admin') return '';
   try { const d = await docRef(doc).get(); return d.exists && d.data().uid !== user.uid ? 'Este CPF/CNPJ já está cadastrado em outra conta.' : ''; }
   catch (e) { if (e.code !== 'permission-denied') console.error(e); return e.code === 'permission-denied' ? 'Este CPF/CNPJ já está cadastrado em outra conta.' : 'Não consegui verificar o CPF/CNPJ. Confira a internet e tente de novo.'; }
 }
 async function saveCad(data) {
   const b = fs.batch();
   b.set(mine().collection('private').doc('cadastro'), data);
-  b.set(docRef(data.doc), { uid: user.uid });
+  // o admin pode usar um documento já registrado por outra conta: salva sem tomar o registro
+  const other = role === 'admin' && await docRef(data.doc).get().then(d => d.exists && d.data().uid !== user.uid, e => e.code === 'permission-denied');
+  if (!other) b.set(docRef(data.doc), { uid: user.uid });
   await b.commit();
 }
 async function firstStep(f) {

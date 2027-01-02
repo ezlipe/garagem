@@ -32,11 +32,12 @@ service cloud.firestore {
       allow read: if me(uid);
       allow create, update, delete: if me(uid) && col != 'private';
     }
-    // cadastro privado: o CPF/CNPJ é registrado para a conta e não muda mais; só sai junto com o perfil
+    // cadastro privado: o CPF/CNPJ é registrado para a conta e não muda mais; só sai junto com o perfil.
+    // Exceção: o administrador pode repetir um documento que já está em outra conta.
     match /users/{uid}/private/cadastro {
-      allow create: if me(uid) && getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid;
+      allow create: if me(uid) && (isAdmin() || getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid);
       allow update: if me(uid) && request.resource.data.doc == resource.data.doc
-        && getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid;
+        && (isAdmin() || getAfter(/databases/$(database)/documents/documentos/$(request.resource.data.doc)).data.uid == uid);
       allow delete: if me(uid) && !existsAfter(/databases/$(database)/documents/profiles/$(uid));
     }
     // um CPF/CNPJ por conta. Só dá para ler o próprio ou um livre; os outros respondem "negado".

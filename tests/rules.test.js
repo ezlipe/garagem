@@ -194,6 +194,19 @@ test('foto de perfil e estado do anúncio', async () => {
   await no(setDoc(doc(as('ana'), 'listings/c2'), ad({ cond: 'qualquer' })));
 });
 
+test('o administrador pode repetir o CPF de outra conta, sem tomar o registro', async () => {
+  const b = writeBatch(as('dani'));
+  b.set(doc(as('dani'), 'users/dani/private/cadastro'), { doc: '999' });
+  b.set(doc(as('dani'), 'documentos/999'), { uid: 'dani' });
+  await ok(b.commit());
+  const chefe = mail('c', 'chefe@exemplo.com');
+  await ok(setDoc(doc(chefe, 'users/c/private/cadastro'), { doc: '999' }));
+  await ok(setDoc(doc(chefe, 'users/c/private/cadastro'), { doc: '999', name: 'C' }));
+  await no(setDoc(doc(chefe, 'documentos/999'), { uid: 'c' }));
+  await no(setDoc(doc(chefe, 'users/dani/private/cadastro'), { doc: '999' }));
+  await no(setDoc(doc(mail('z', 'z@exemplo.com'), 'users/z/private/cadastro'), { doc: '999' }));
+});
+
 test('CPF/CNPJ: um por conta, e ninguém lê o dos outros', async () => {
   const cad = uid => doc(as(uid), `users/${uid}/private/cadastro`);
   const save = (uid, n, old) => { const db = as(uid), b = writeBatch(db); if (old) b.delete(doc(db, 'documentos/' + old)); b.set(doc(db, `users/${uid}/private/cadastro`), { doc: n }); b.set(doc(db, 'documentos/' + n), { uid }); return b.commit(); };
