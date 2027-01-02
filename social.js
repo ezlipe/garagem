@@ -387,6 +387,7 @@ document.addEventListener('submit', e => {
 const now = () => Date.now();
 
 function need() {
+  if (!full) { say('Só um instante: carregando o catálogo completo.'); return false; }
   if (user) return true;
   if ($('#dlg').open) $('#dlg').close();
   go('editar-perfil'); say('Entre com o Google para continuar.');
@@ -497,7 +498,7 @@ function showMe() {
 /* ---------- mercado ---------- */
 const carOf = l => byId.get(l.key) || [l.key, l.name];
 const thumb = l => l.img?.startsWith('data:image/') ? `<img src="${esc(l.img)}" alt="">` : pic(carOf(l), 320);
-const adCard = l => `<div class="item"><button class="open" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><span class="meta">${[l.cond, byId.get(l.key)?.[F.year]].filter(Boolean).map(v => `<span>${esc(v)}</span>`).join('')}</span><span class="price">${brl(Number(l.price))}</span></span></button><div class="acts">${l.seller === user?.uid ? '' : cartButton(l.id)}${byId.has(l.key) ? quickButtons(l.key) : ''}</div></div>`;
+const adCard = l => `<div class="item"><button class="open" data-s="ad" data-id="${esc(l.id)}">${thumbBox(byId.get(l.key) || [], thumb(l))}<span class="txt"><b>${esc(l.name)}</b><span class="meta">${[l.cond, byId.get(l.key)?.[F.year]].filter(Boolean).map(v => `<span>${esc(v)}</span>`).join('')}</span><span class="price">${brl(Number(l.price))}</span></span></button><div class="acts">${l.seller === user?.uid ? '' : cartButton(l.id)}${byId.has(l.key) ? quickButtons(l.key, true) : ''}</div></div>`;
 const adKeys = { year: a => byId.get(a.key)?.[F.year], name: a => a.name, price: a => a.price };
 const ads = async q => (await q.get()).docs.map(d => ({ ...d.data(), id: d.id })).filter(a => !a.reserved);
 
